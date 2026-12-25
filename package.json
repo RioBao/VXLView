@@ -1,0 +1,35 @@
+{
+  "name": "vxlview",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WebGPU viewer for industrial CT volumes: slices, 3D, segmentation, notes and HTTP streaming",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RioBao/VXLView.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "pack-vxl": "tsx tools/vxl-pack.ts",
+    "bench": "node tools/bench/load-bench.mjs",
+    "test:vxl": "tsx tools/vxl-selftest.ts",
+    "sample": "node tools/make-sample.mjs"
+  },
+  "dependencies": {
+    "fflate": "^0.8.2",
+    "utif2": "^4.1.0"
+  },
+  "devDependencies": {
+    "@webgpu/types": "^0.1.52",
+    "puppeteer-core": "^25.17.0",
+    "tsx": "^4",
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0"
+  }
+}

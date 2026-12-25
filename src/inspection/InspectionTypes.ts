@@ -1,0 +1,63 @@
+/** Snapshot of the entire viewer state for note anchoring */
+export interface ViewSnapshot {
+    slices: { xy: number; xz: number; yz: number };
+    crosshairPos: { x: number; y: number; z: number };
+    crosshairsEnabled: boolean;
+    zoom: number;
+    pan: {
+        xy: { x: number; y: number };
+        xz: { x: number; y: number };
+        yz: { x: number; y: number };
+    };
+    viewRotationQuarter: number;
+    windowMin: number;
+    windowMax: number;
+    maximizedView: string | null;
+    mip: {
+        azimuth: number;
+        elevation: number;
+        /** Absent in views saved before the trackball camera. */
+        roll?: number;
+        distance: number;
+        gamma: number;
+        renderMode: number;
+        lightingEnabled: boolean;
+    };
+}
+
+/** Spatial anchor for a note — always voxel-based */
+export interface NoteAnchor {
+    type: 'voxel';
+    voxel: [number, number, number];
+}
+
+/** A single inspection note with location anchor and saved view state */
+export interface InspectionNote {
+    id: string;
+    title: string;
+    body: string;
+    createdAt: string;       // ISO timestamp
+    anchor: NoteAnchor;
+    viewState: ViewSnapshot;
+    roiIds: string[];        // references to ROI entries (may be empty)
+}
+
+/** Segmentation portion of an inspection package (reuses existing format shape) */
+export interface SegmentationPackageRef {
+    format: string;
+    [key: string]: unknown;
+}
+
+/** Top-level inspection package — exported/imported as JSON */
+export interface InspectionPackagePayload {
+    format: 'viewer-inspection-package-v1';
+    packageVersion: 1;
+    createdAt: string;
+    volumeInfo: {
+        dimensions: [number, number, number];
+        spacing: [number, number, number];
+        dataType: string;
+    };
+    notes: InspectionNote[];
+    segmentation?: SegmentationPackageRef;
+}

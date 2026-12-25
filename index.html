@@ -1,0 +1,570 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VXL View</title>
+    <meta name="application-name" content="VXL View">
+    <meta name="apple-mobile-web-app-title" content="VXL View">
+    <link rel="icon" type="image/png" href="./icon/dock-logo-128.png">
+</head>
+<body>
+    <div class="container">
+        <div class="main-content">
+            <div class="viewer-container" id="dropZone">
+                <div class="top-overlay" id="topOverlay">
+                    <div class="top-chip top-actions">
+                        <button id="openBtn" class="icon-btn" title="Open Images (O)" aria-label="Open Images">
+                            <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M3 8a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                                <path d="M3 11h18"></path>
+                            </svg>
+                        </button>
+                        <button id="resetBtn" class="icon-btn" title="Reset View (R)" aria-label="Reset View">
+                            <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M3 12a9 9 0 1 0 3-6.7"></path>
+                                <path d="M3 4v5h5"></path>
+                            </svg>
+                        </button>
+                        <button id="rotateBtn" class="icon-btn" title="Rotate all views 90deg (T)" aria-label="Rotate all views 90 degrees">
+                            <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M4 12a8 8 0 1 0 8-8"></path>
+                                <path d="M4 4v6h6"></path>
+                            </svg>
+                        </button>
+                        <button id="fullscreenBtn" class="icon-btn" title="Fullscreen (F)" aria-label="Toggle Fullscreen">
+                            <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M8 3H3v5"></path>
+                                <path d="M16 3h5v5"></path>
+                                <path d="M21 16v5h-5"></path>
+                                <path d="M8 21H3v-5"></path>
+                            </svg>
+                        </button>
+                        <button id="exportPackageBtn" class="icon-btn" title="Export Inspection Package" aria-label="Export Inspection Package" disabled>
+                            <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M12 3v13"></path>
+                                <polyline points="7 11 12 16 17 11"></polyline>
+                                <path d="M20 21H4"></path>
+                            </svg>
+                        </button>
+                        <button id="sharePackageBtn" class="icon-btn" style="display: none" title="Share Inspection Package" aria-label="Share Inspection Package" disabled>
+                            <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <circle cx="18" cy="5" r="3"></circle>
+                                <circle cx="6" cy="12" r="3"></circle>
+                                <circle cx="18" cy="19" r="3"></circle>
+                                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="tool-dock" id="toolDock">
+                    <button id="dockLogoBtn" class="dock-logo-wrap dock-logo-btn" title="VXL View - Real-time volume viewer" aria-label="VXL View - Real-time volume viewer">
+                        <img src="./icon/dock-logo-128.png" alt="" class="dock-logo" draggable="false">
+                    </button>
+                    <div class="dock-grip" id="toolDockGrip" title="Drag tool dock">::</div>
+                    <div class="dock-flyout-group" id="zoomDockGroup">
+                        <button id="zoomDockBtn" class="dock-btn" title="Zoom" aria-label="Zoom controls" aria-haspopup="true" aria-expanded="false">
+                            <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <circle cx="11" cy="11" r="6"></circle>
+                                <path d="M21 21l-4.3-4.3"></path>
+                            </svg>
+                        </button>
+                        <div class="dock-flyout" id="zoomDockFlyout" aria-hidden="true">
+                            <button id="zoomInBtn" class="dock-btn dock-flyout-btn" title="Zoom In (+)" aria-label="Zoom In">
+                                <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <circle cx="11" cy="11" r="6"></circle>
+                                    <path d="M21 21l-4.3-4.3"></path>
+                                    <path d="M11 8v6"></path>
+                                    <path d="M8 11h6"></path>
+                                </svg>
+                            </button>
+                            <button id="zoomOutBtn" class="dock-btn dock-flyout-btn" title="Zoom Out (-)" aria-label="Zoom Out">
+                                <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <circle cx="11" cy="11" r="6"></circle>
+                                    <path d="M21 21l-4.3-4.3"></path>
+                                    <path d="M8 11h6"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    <button id="crosshairBtn" class="dock-btn" title="Toggle crosshairs (C)" aria-label="Toggle Crosshairs" disabled>
+                        <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="12" cy="12" r="3"></circle>
+                            <path d="M12 2v4"></path>
+                            <path d="M12 18v4"></path>
+                            <path d="M2 12h4"></path>
+                            <path d="M18 12h4"></path>
+                        </svg>
+                    </button>
+                    <button id="rulerBtn" class="dock-btn" title="Ruler tool (M)" aria-label="Ruler tool" disabled>
+                        <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M3 9h18v6H3z"></path>
+                            <path d="M7 9v3"></path>
+                            <path d="M11 9v4"></path>
+                            <path d="M15 9v3"></path>
+                            <path d="M19 9v4"></path>
+                        </svg>
+                    </button>
+                    <button id="histogramToggleBtn" class="dock-btn" title="Toggle histogram (H)" aria-label="Toggle Histogram">
+                        <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M4 19v-9"></path>
+                            <path d="M10 19V5"></path>
+                            <path d="M16 19v-7"></path>
+                            <path d="M22 19V8"></path>
+                        </svg>
+                    </button>
+                    <button id="segModeBtn" class="dock-btn" title="Toggle segmentation mode (S)" aria-label="Toggle segmentation mode" disabled>
+                        <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M4 20l4-1 10-10-3-3L5 16z"></path>
+                            <path d="M13 5l3 3"></path>
+                            <path d="M3 21h5"></path>
+                        </svg>
+                    </button>
+                    <button id="notesModeBtn" class="dock-btn" title="Notes mode (N)" aria-label="Toggle Notes mode" disabled>
+                        <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <polyline points="14 2 14 8 20 8"></polyline>
+                            <line x1="9" y1="13" x2="15" y2="13"></line>
+                            <line x1="9" y1="17" x2="13" y2="17"></line>
+                        </svg>
+                    </button>
+                    <button id="roiBtn" class="dock-btn" title="Adjust contrast (W)" aria-label="Adjust contrast" disabled>
+                        <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M7 7h10v10H7z"></path>
+                            <path d="M3 9V5h4"></path>
+                            <path d="M21 9V5h-4"></path>
+                            <path d="M3 15v4h4"></path>
+                            <path d="M21 15v4h-4"></path>
+                        </svg>
+                    </button>
+
+                    <div class="seg-tool-palette" id="segToolPalette" aria-hidden="true">
+                        <button type="button" id="segToolBrushBtn" class="dock-btn seg-tool-btn active" title="Brush" aria-label="Brush">
+                            <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M3 21l3-1 9-9-2-2-9 9-1 3z"></path>
+                                <path d="M13 7l2 2"></path>
+                            </svg>
+                        </button>
+                        <button type="button" id="segToolThresholdBtn" class="dock-btn seg-tool-btn" title="Threshold" aria-label="Threshold">
+                            <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M4 18h16"></path>
+                                <path d="M7 18V10"></path>
+                                <path d="M12 18V6"></path>
+                                <path d="M17 18v-4"></path>
+                            </svg>
+                        </button>
+                        <button type="button" id="segToolGrowBtn" class="dock-btn seg-tool-btn" title="Region Grow" aria-label="Region Grow">
+                            <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <circle cx="8" cy="8" r="2"></circle>
+                                <circle cx="16" cy="8" r="2"></circle>
+                                <circle cx="12" cy="16" r="2"></circle>
+                                <path d="M9.5 9.5l2 4"></path>
+                                <path d="M14.5 9.5l-2 4"></path>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div class="tool-mode-panel" id="toolModePanel" aria-hidden="true">
+                        <div class="tool-mode-view" id="toolModeSegmentation">
+                            <div class="tool-mode-title">Tool Parameters</div>
+                            <div class="control-row" id="segActionRow">
+                                <label>Action</label>
+                                <div class="seg-tool-buttons two-col">
+                                    <button type="button" id="segBrushDrawBtn" class="seg-tool-button seg-icon-only active" title="Draw (Ctrl)" aria-label="Draw">
+                                        <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M3 21l3-1 9-9-2-2-9 9-1 3z"></path>
+                                            <path d="M13 7l2 2"></path>
+                                        </svg>
+                                    </button>
+                                    <button type="button" id="segBrushEraseBtn" class="seg-tool-button seg-icon-only" title="Erase (Shift)" aria-label="Erase">
+                                        <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M3 14l6 6h8l4-4-10-10z"></path>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="control-row seg-tool-progress-row" id="segToolProgressRow" aria-live="polite" hidden>
+                                <div class="seg-tool-progress-head">
+                                    <span id="segToolProgressLabel">Working</span>
+                                    <span id="segToolProgressPct"></span>
+                                </div>
+                                <div class="seg-tool-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                                    <div id="segToolProgressFill" class="seg-tool-progress-fill"></div>
+                                </div>
+                            </div>
+                            <div class="control-row" id="segBrushRow">
+                                <label>Brush</label>
+                                <div class="seg-tool-buttons" id="segBrushModeButtons">
+                                    <button type="button" class="seg-tool-button active" data-brush-mode="full" title="Paint everything under the brush">Full</button>
+                                    <button type="button" class="seg-tool-button" data-brush-mode="otsu-lower" title="Local Otsu: paint only the darker of the two classes under the brush">Lower Otsu</button>
+                                    <button type="button" class="seg-tool-button" data-brush-mode="otsu-upper" title="Local Otsu: paint only the brighter of the two classes under the brush">Upper Otsu</button>
+                                </div>
+                                <label for="segBrushSize">Brush Size <span id="segBrushSizeValue">8</span></label>
+                                <input type="range" id="segBrushSize" min="1" max="64" step="1" value="8">
+                            </div>
+                            <div class="control-row" id="segThresholdRow" style="display: none;">
+                                <label>Threshold</label>
+                                <div class="seg-threshold-minmax">
+                                    <input type="number" id="segThresholdMin" placeholder="Min" value="0">
+                                    <span>–</span>
+                                    <input type="number" id="segThresholdMax" placeholder="Max" value="0">
+                                </div>
+                                <div class="seg-threshold-range" id="segThresholdRange">
+                                    <div id="segThresholdRangeSelection" class="seg-threshold-range-selection"></div>
+                                    <div id="segThresholdMarkerOtsu2" class="seg-threshold-range-marker otsu2" title="2-class split"></div>
+                                    <div id="segThresholdMarkerOtsu3A" class="seg-threshold-range-marker otsu3" title="3-class split A"></div>
+                                    <div id="segThresholdMarkerOtsu3B" class="seg-threshold-range-marker otsu3" title="3-class split B"></div>
+                                    <input type="range" id="segThresholdRangeMin" min="0" max="1" step="0.001" value="0">
+                                    <input type="range" id="segThresholdRangeMax" min="0" max="1" step="0.001" value="1">
+                                </div>
+                                <div class="seg-inline-actions">
+                                    <button id="segThresholdApplyBtn" class="seg-action-btn" type="button">Apply</button>
+                                </div>
+                            </div>
+                            <div class="control-row" id="segGrowRow" style="display: none;">
+                                <label for="segGrowTolerance">Grow Tolerance</label>
+                                <input type="number" id="segGrowTolerance" value="25">
+                            </div>
+                            <div class="control-row" id="segSliceRadiusRow">
+                                <label for="segSliceRadius">Slice Radius (± slices)</label>
+                                <div class="seg-threshold-minmax">
+                                    <input type="number" id="segSliceRadius" min="0" step="1" value="1">
+                                    <button type="button" id="segSliceRadiusMaxBtn" class="seg-action-btn">Max</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="about-popover" id="aboutPopover" aria-hidden="true" role="dialog" aria-label="About VXL View">
+                    <div class="about-title">VXL View</div>
+                    <div class="about-subtitle">Real-time browser volume viewer</div>
+                    <p class="about-body">A GPU-accelerated volume viewer for streaming CT data, interactive multi-planar slices, and segmentation workflows.</p>
+                    <div class="about-settings">
+                        <div class="about-settings-title">Large files</div>
+                        <label class="about-setting-row">
+                            <input type="checkbox" id="brickCacheToggle">
+                            Keep a fast-navigation copy on this computer
+                        </label>
+                        <div class="about-settings-hint">For RAW files over 2&nbsp;GB: side views load in a moment instead of re-reading the whole file, and reopening is instant. Stored in this browser on this computer; nothing is uploaded. Skipped automatically when disk space is short.</div>
+                        <div class="about-settings-hint" id="brickCacheUsage"></div>
+                        <button type="button" id="brickCacheClearBtn" class="seg-action-btn">Clear stored copies</button>
+                    </div>
+                    <p class="about-settings-hint">Not a medical device. Not for diagnostic use.</p>
+                    <p class="about-settings-hint"><a href="./THIRD-PARTY-NOTICES.txt" style="color: inherit" target="_blank" rel="noopener">Third-party notices</a></p>
+                    <div class="about-footer">WebGPU &middot; MIP Raymarching &middot; Streaming 3D Volumes</div>
+                </div>
+
+                <div class="image-wrapper" id="imageWrapper">
+                    <div class="placeholder" id="placeholder">
+                        <p>Drop images here or click Open to select files</p>
+                        <p class="hint">Supports 2D: JPG, PNG, TIFF | 3D: RAW + metadata (.json/.volumeinfo/.dat), DICOM series, NIfTI, VXL | Exported packages (.zip)</p>
+                    </div>
+
+                    <div id="ct3DView" class="ct-view" style="display: none;">
+                        <div class="viewport-container" data-axis="xy">
+                            <span class="viewport-label">XY</span>
+                            <span class="lowres-indicator" id="lowresXY">LOW-RES</span>
+                            <canvas id="canvasXY" class="viewport-canvas"></canvas>
+                            <canvas id="measureXY" class="measurement-canvas"></canvas>
+                            <canvas id="noteMarkXY" class="note-marker-canvas"></canvas>
+                        </div>
+                        <div class="viewport-container" data-axis="xz">
+                            <span class="viewport-label">XZ</span>
+                            <span class="lowres-indicator" id="lowresXZ">LOW-RES</span>
+                            <canvas id="canvasXZ" class="viewport-canvas"></canvas>
+                            <canvas id="measureXZ" class="measurement-canvas"></canvas>
+                            <canvas id="noteMarkXZ" class="note-marker-canvas"></canvas>
+                        </div>
+                        <div class="viewport-container" data-axis="yz">
+                            <span class="viewport-label">YZ</span>
+                            <span class="lowres-indicator" id="lowresYZ">LOW-RES</span>
+                            <canvas id="canvasYZ" class="viewport-canvas"></canvas>
+                            <canvas id="measureYZ" class="measurement-canvas"></canvas>
+                            <canvas id="noteMarkYZ" class="note-marker-canvas"></canvas>
+                        </div>
+                        <div class="viewport-container viewport-3d" data-axis="3d">
+                            <span class="viewport-label">3D</span>
+                            <canvas id="canvas3D" class="viewport-canvas"></canvas>
+
+                            <div class="viewport-3d-controls" id="viewport3DControls">
+                                <button id="viewport3DChip" class="viewport-3d-chip" title="3D rendering controls" aria-label="3D rendering controls">
+                                    <span id="resolutionChipText">Resolution: --</span>
+                                    <span id="resolution3DStatus" class="status-text"></span>
+                                </button>
+                                <div class="viewport-3d-panel" id="viewport3DPanel" aria-hidden="true">
+                                    <div class="floating-panel-group" id="quality3DGroup" style="display: none;">
+                                        <div class="group-title">3D Rendering</div>
+                                        <div class="control-row">
+                                            <label for="resolution3DSelect">Resolution</label>
+                                            <select id="resolution3DSelect">
+                                                <option value="low" selected>Low</option>
+                                                <option value="mid">Mid</option>
+                                                <option value="full">Full</option>
+                                            </select>
+                                        </div>
+                                        <div class="control-row">
+                                            <label for="quality3DSelect">Quality</label>
+                                            <select id="quality3DSelect">
+                                                <option value="low" selected>Low (Fast)</option>
+                                                <option value="medium">Medium</option>
+                                                <option value="high">High (Slow)</option>
+                                            </select>
+                                        </div>
+                                        <div class="control-row">
+                                            <label for="gamma3DSlider">Gamma <span id="gamma3DValue">1.0</span></label>
+                                            <input type="range" id="gamma3DSlider" min="0.1" max="4" step="0.1" value="1">
+                                        </div>
+                                        <div class="control-row">
+                                            <label for="renderModeSelect">Mode</label>
+                                            <select id="renderModeSelect">
+                                                <option value="0" selected>MIP</option>
+                                                <option value="1">MinIP</option>
+                                                <option value="2">Average</option>
+                                                <option value="3">Compositing</option>
+                                            </select>
+                                        </div>
+                                        <div class="control-row" id="tfPresetGroup" style="display: none;">
+                                            <label for="tfPresetSelect">Transfer Function</label>
+                                            <select id="tfPresetSelect"></select>
+                                        </div>
+                                        <div class="control-row" id="lightingGroup" style="display: none;">
+                                            <label><input type="checkbox" id="lightingToggle" checked> Lighting</label>
+                                        </div>
+                                    </div>
+
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="histogram-overlay" id="histogramOverlay" aria-hidden="true">
+                        <div class="overlay-title-row">
+                            <div class="overlay-title-left">
+                                <div class="overlay-grip" id="histogramGrip" title="Drag histogram panel">::</div>
+                                <h4>Histogram</h4>
+                            </div>
+                            <div class="overlay-title-actions">
+                                <button id="histogramPinBtn" class="icon-btn close-btn" title="Pin histogram" aria-label="Pin Histogram">
+                                    <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M8 4h8l-1 5 3 3v1H6v-1l3-3z"></path>
+                                        <path d="M12 13v7"></path>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="histogram-container">
+                            <canvas id="histogramCanvas"></canvas>
+                            <div class="histogram-handles">
+                                <div class="handle handle-min" id="handleMin"></div>
+                                <div class="handle handle-max" id="handleMax"></div>
+                            </div>
+                        </div>
+                        <div class="histogram-values">
+                            <span id="histogramMin">0</span>
+                            <span id="histogramMax">255</span>
+                        </div>
+                    </div>
+
+                    <div class="segmentation-overlay" id="segmentationOverlay" aria-hidden="true">
+                        <div class="overlay-title-row">
+                            <div class="overlay-title-left">
+                                <div class="overlay-grip" id="segmentationGrip" title="Drag segmentation panel">::</div>
+                                <h4>Segmentation</h4>
+                            </div>
+                            <div class="overlay-title-actions">
+                                <button id="segmentationPinBtn" class="icon-btn close-btn" title="Pin segmentation panel" aria-label="Pin segmentation panel">
+                                    <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M8 4h8l-1 5 3 3v1H6v-1l3-3z"></path>
+                                        <path d="M12 13v7"></path>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="seg-overlay-body">
+                            <div class="seg-section">
+                                <div class="seg-section-title">ROI Layers</div>
+                                <div class="seg-roi-list" id="segRoiList"></div>
+                                <button id="segmentationAddRoiBtn" class="seg-primary-btn" type="button">+ Add ROI</button>
+                            </div>
+
+                            <div class="seg-section">
+                                <div class="seg-active-summary">
+                                    <div class="seg-active-name" id="segActiveName">No ROI selected</div>
+                                    <div class="seg-active-class" id="segActiveClass">-</div>
+                                    <div class="seg-stats-grid" id="segActiveStats">
+                                        <span>Voxels</span><span id="segStatsVoxels">-</span>
+                                        <span>Volume</span><span id="segStatsVolume">-</span>
+                                        <span>Mean Intensity</span><span id="segStatsMean">-</span>
+                                        <span>Std Dev</span><span id="segStatsStd">-</span>
+                                    </div>
+                                    <div class="seg-active-empty" id="segActiveEmpty">Select an ROI to inspect stats.</div>
+                                </div>
+                            </div>
+
+                              <div class="seg-section">
+                                 <details class="seg-advanced-controls">
+                                     <summary class="seg-advanced-toggle">Display Controls</summary>
+                                     <div class="seg-advanced-body">
+                                         <div class="control-row">
+                                             <label><input type="checkbox" id="segVisibleToggle" checked> Show overlay</label>
+                                         </div>
+                                         <div class="control-row">
+                                             <label><input type="checkbox" id="segShowOnlyActiveToggle"> Show only selected ROI</label>
+                                         </div>
+                                         <div class="control-row">
+                                             <label for="segOpacitySlider">Overlay Opacity <span id="segOpacityValue">0.40</span></label>
+                                             <input type="range" id="segOpacitySlider" min="0" max="1" step="0.01" value="0.4">
+                                         </div>
+                                     </div>
+                                 </details>
+                              </div>
+
+                            <div class="seg-section">
+                                <details class="seg-advanced-controls" id="segAdvancedControls">
+                                    <summary class="seg-advanced-toggle">Advanced</summary>
+                                    <div class="seg-advanced-body">
+                                        <div class="seg-action-grid">
+                                            <button id="segExportRoiBtn" class="seg-action-btn" type="button">Export ROI</button>
+                                            <button id="segImportRoiBtn" class="seg-action-btn" type="button">Import ROI</button>
+                                            <button id="segExportSegBtn" class="seg-action-btn" type="button">Export Segmentation</button>
+                                            <button id="segImportSegBtn" class="seg-action-btn" type="button">Import Segmentation</button>
+                                        </div>
+                                    </div>
+                                </details>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="notes-overlay" id="notesOverlay" aria-hidden="true">
+                        <div class="overlay-title-row">
+                             <div class="overlay-title-left">
+                                 <div class="overlay-grip" id="notesGrip" title="Drag notes panel">::</div>
+                                 <h4>Notes</h4>
+                             </div>
+                             <div class="overlay-title-actions">
+                                <div class="notes-nav-actions" aria-label="Note navigation">
+                                    <button id="notesPrevBtn" class="notes-nav-btn" type="button" title="Previous note" aria-label="Previous note" disabled>
+                                        <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M15 18l-6-6 6-6"></path>
+                                        </svg>
+                                     </button>
+                                     <button id="notesNextBtn" class="notes-nav-btn" type="button" title="Next note" aria-label="Next note" disabled>
+                                         <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                             <path d="M9 18l6-6-6-6"></path>
+                                         </svg>
+                                     </button>
+                                 </div>
+                                 <button id="notesPinBtn" class="icon-btn close-btn" title="Pin notes panel" aria-label="Pin notes panel">
+                                     <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                         <path d="M8 4h8l-1 5 3 3v1H6v-1l3-3z"></path>
+                                         <path d="M12 13v7"></path>
+                                     </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Notes list view -->
+                        <div class="notes-list-view" id="notesListView">
+                            <div class="seg-overlay-body">
+                                <div class="seg-section">
+                                    <div class="notes-section-header">
+                                        <div class="seg-section-title">Notes</div>
+                                        <span class="notes-count" id="notesCount">0 notes</span>
+                                    </div>
+                                    <div class="notes-list" id="notesList"></div>
+                                    <button id="notesAddBtn" class="seg-primary-btn notes-add-btn" type="button" disabled>+ Add Note</button>
+                                </div>
+                                <div class="seg-section">
+                                    <div class="seg-section-title notes-focus-title">Selected Note</div>
+                                    <div class="seg-active-summary">
+                                        <div class="seg-active-name" id="noteActiveName" style="display:none"></div>
+                                        <div class="note-active-body" id="noteActiveBody" style="display:none"></div>
+                                        <div class="seg-active-empty" id="noteActiveEmpty">Click a note to see its content.</div>
+                                    </div>
+                                </div>
+                                <div class="seg-section">
+                                    <details class="seg-advanced-controls">
+                                        <summary class="seg-advanced-toggle">Display Controls</summary>
+                                        <div class="seg-advanced-body">
+                                            <div class="control-row">
+                                                <label><input type="checkbox" id="notesMarkersToggle" checked> Show markers</label>
+                                            </div>
+                                        </div>
+                                    </details>
+                                </div>
+                                <div class="seg-section">
+                                    <details class="seg-advanced-controls">
+                                        <summary class="seg-advanced-toggle">Export / Import</summary>
+                                        <div class="seg-advanced-body">
+                                            <div class="seg-action-grid">
+                                                <button id="notesExportBtn" class="seg-action-btn" type="button">Export Notes</button>
+                                                <button id="notesImportBtn" class="seg-action-btn" type="button">Import Notes</button>
+                                            </div>
+                                        </div>
+                                    </details>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Note editor view -->
+                        <div class="notes-editor-view" id="notesEditorView" style="display: none;">
+                            <div class="seg-overlay-body">
+                                <div class="seg-section">
+                                    <div class="seg-section-title" id="notesEditorTitle">New Note</div>
+                                    <div class="notes-editor-fields">
+                                        <input type="text" id="notesTitleInput" class="notes-text-input" placeholder="Note title" maxlength="120">
+                                        <textarea id="notesBodyInput" class="notes-textarea" placeholder="Description..." rows="4"></textarea>
+                                    </div>
+                                </div>
+                                <div class="seg-section">
+                                    <div class="notes-editor-actions">
+                                        <button id="notesSaveBtn" class="seg-primary-btn" type="button">Save</button>
+                                        <button id="notesCancelBtn" class="seg-action-btn" type="button">Cancel</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="slice-overlay" id="sliceControls">
+                        <div class="slice-grip" id="sliceGrip" title="Drag slice info">::</div>
+                        <span id="sliceIndicatorXY" class="slice-indicator">XY: 0/0</span>
+                        <span id="sliceIndicatorXZ" class="slice-indicator">XZ: 0/0</span>
+                        <span id="sliceIndicatorYZ" class="slice-indicator">YZ: 0/0</span>
+                        <span id="pixelInfoGroup" class="slice-indicator slice-value" style="display: none;">
+                            <span id="pixelInfo">X: 0, Y: 0, Z: 0 = 0</span>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Cover page overlay for inspection packages -->
+                <div id="coverPageOverlay" class="cover-page-overlay" style="display: none;" hidden></div>
+            </div>
+        </div>
+
+        <div class="info-bar">
+            <span id="fileName">No file loaded</span>
+            <span id="imageInfo"></span>
+            <span id="zoomLevel">100%</span>
+        </div>
+        <div class="footer-info-panel" id="footerInfoPanel" aria-hidden="true" role="dialog" aria-label="Technical Dataset Details">
+            <div class="footer-info-title">Technical Details</div>
+            <div class="footer-info-grid" id="footerInfoGrid"></div>
+        </div>
+    </div>
+
+    <div id="webgpu-error" class="webgpu-error" role="alert" style="display: none;"></div>
+
+    <input type="file" id="fileInput" multiple accept="image/*,.raw,.json,.volumeinfo,.dat,.tif,.tiff,.dcm,.dicom,.ima,.nii,.nii.gz,.vxl,.zip" style="display: none;">
+    <input type="file" id="segRoiImportInput" accept=".json,application/json" style="display: none;">
+    <input type="file" id="segPackageImportInput" accept=".json,application/json" style="display: none;">
+    <input type="file" id="notesPackageImportInput" accept=".json,application/json" style="display: none;">
+
+    <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
+

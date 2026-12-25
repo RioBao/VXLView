@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.vite/
+*.local
+nul
+
+# Local test datasets (served by the dev server; never copied into builds)
+testdata/
+.vite-dev.*.log
+
+# Per-machine Claude Code settings
+.claude/settings.local.json
