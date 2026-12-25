@@ -1,6 +1,6 @@
 {
   "name": "vxlview",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "WebGPU viewer for industrial CT volumes: slices, 3D, segmentation, notes and HTTP streaming",
   "license": "Apache-2.0",

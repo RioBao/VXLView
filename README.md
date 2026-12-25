@@ -2,18 +2,23 @@
 
 **Open. Inspect. Decide.** An instant industrial CT viewer that runs in the browser, with nothing to install.
 
-![VXL View showing a synthetic part in three slice views and 3D](docs/screenshot.png)
+### [▶ Open the viewer at vxlview.com](https://vxlview.com)
+
+Then drop a scan on the page: RAW, DICOM, NIfTI, TIFF or `.vxl`. It stays on your computer.
+
+![A synthetic part in three slice views and 3D, with a measured diameter and a marked insert](docs/screenshot.png)
 
 A browser viewer for industrial CT volumes, built with WebGPU and vanilla TypeScript. It shows three orthogonal slice views and a 3D view, opens files larger than memory, and streams remote volumes one slice at a time.
 
 - **Local files stay local.** They are read in the browser; nothing is uploaded.
 - **Fast first image.** The centre slice is drawn before the rest of the file is read.
+- **Runs on most graphics hardware.** WebGPU where the browser has it, WebGL 2 where it doesn't.
 - **Made for inspection.** Check what a scan contains, look for porosity, measure, and share a visual reference without starting a full analysis suite.
 - **Segmentation, notes and packages.** Paint regions, pin notes to voxels, and export it all as one `.zip`.
 
 > **Not a medical device.** The viewer opens DICOM and NIfTI files, but it is not certified or intended for diagnosis or any other clinical use.
 
-## Quick Start
+## Run It Yourself
 
 Needs Node 22+ and a current browser. The viewer uses WebGPU, and falls back to WebGL 2 where WebGPU is missing; the 3D view then has no Compositing mode.
 
@@ -62,12 +67,17 @@ Files that don't state a voxel size (most TIFFs and images) are measured in voxe
 - Window/level adjustment via histogram handles
 - Crosshair overlay with volume coordinate display
 
-### 3D MIP Rendering
-- Maximum Intensity Projection via GPU ray marching
+### 3D Rendering
+- GPU ray marching with four modes: maximum, minimum and average intensity, and compositing with colour presets and lighting (compositing needs WebGPU)
 - Orthographic projection with a trackball camera (drag to rotate, Dragonfly-style controls)
 - Configurable quality (200 / 800 / 3200 ray steps)
 - Adjustable resolution scaling (0.25x, 0.5x, 1x)
 - Gamma correction slider
+
+### Measuring, Segmentation and Notes
+- Ruler in mm, or in voxels when the file has no voxel size
+- Regions painted with a brush, or selected by threshold or region growing, with voxel count, volume, mean and standard deviation
+- Notes pinned to a voxel, each with the view it was written in
 
 ### Interaction
 | Action | Binding |
@@ -84,6 +94,8 @@ Files that don't state a voxel size (most TIFFs and images) are measured in voxe
 | Zoom (3D) | Mouse wheel, or hold mouse wheel and drag (down = in, up = out), on 3D viewport |
 | Toggle crosshairs | `C` key or Crosshair button |
 | Set crosshair | Click on 2D viewport (when crosshairs enabled) |
+| Ruler | `M` key or Ruler button, then drag on a 2D viewport |
+| Segmentation / Notes | `S` / `N` key |
 | Window/level | Drag histogram min/max handles |
 | Contrast from a region | `W` key or Adjust contrast button, then drag a box |
 | Maximize viewport | Double-click any viewport |
@@ -160,7 +172,7 @@ For production, host the `.vxl` file on S3, Azure Blob, or any CDN that supports
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems as described in [SECURITY.md](SECURITY.md).
+What changed in each version is in [CHANGELOG.md](CHANGELOG.md). See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems as described in [SECURITY.md](SECURITY.md).
 
 ## License
 

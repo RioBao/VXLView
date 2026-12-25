@@ -1,0 +1,27 @@
+# Changelog
+
+## 1.0.0
+
+The first release of VXL View, a rewrite of the [CTViewer](https://github.com/RioBao/CTViewer) beta. Try it at [vxlview.com](https://vxlview.com).
+
+### Viewing
+- Three slice views and a 3D view, drawn with WebGPU, or WebGL 2 where WebGPU is missing
+- 3D as maximum, minimum or average intensity, or as compositing with colour presets and lighting (WebGPU only)
+- The centre slice appears before the rest of the file is read, and files larger than memory are streamed from disk
+
+### Files
+- Opens RAW with metadata, DICOM (series, multi-frame and enhanced), NIfTI, TIFF, common image formats and VXL
+- Files stay on your computer
+- The VXL format streams a scan from any web host with Range support, one request per slice; a command-line packer creates the files
+
+### Inspection
+- Ruler in mm, or in voxels when the file has no voxel size, which can then be entered
+- Regions by brush, threshold or region growing, with volume and grey value statistics
+- Notes pinned to a voxel
+- Export of the scan, regions, notes and view as one `.zip` that opens in the viewer
+
+### Known limits
+- Compressed and big-endian DICOM files are not supported
+- Tested in Chrome on Windows; Firefox, Safari and phones have not been tested yet
+- Re-opening exports larger than about 2 GB has not been tested
+- Not a medical device: not intended for diagnosis or any other clinical use
