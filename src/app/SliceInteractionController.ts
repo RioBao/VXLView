@@ -311,6 +311,8 @@ export function initSliceInteractionControls(host: SliceInteractionHost): void {
             host.segmentationDragging = false;
             host.segmentationDragAxis = null;
             host.activePaintStrokeId = null;
+            // While painting, only the painted view is redrawn.
+            host.scheduleSliceRender();
             host.updatePixelInfo();
             host.scheduleActiveRoiStatsRefresh({ force: true });
             host.schedule3DMaskSync({ immediate: true, render: true });

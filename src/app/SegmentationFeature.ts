@@ -1151,7 +1151,7 @@ export class SegmentationFeature {
                 applySelectionIndicesToClass: (applyAxis, sliceIndex, width, height, selectedIndices, classId, eraseFromClassId) =>
                     this.applySelectionIndicesToClass(applyAxis, sliceIndex, width, height, selectedIndices, classId, eraseFromClassId),
                 invalidateActiveRoiStats: () => this.invalidateActiveRoiStats(),
-                scheduleAxisRender: (renderAxis) => this.host.scheduleAxisRender(renderAxis),
+                scheduleSliceRender: () => this.host.scheduleSliceRender(),
                 scheduleActiveRoiStatsRefresh: (options) => this.scheduleActiveRoiStatsRefresh(options),
                 updatePixelInfo: () => this.host.updatePixelInfo(),
                 schedule3DMaskSync: (options) => this.host.schedule3DMaskSync(options),

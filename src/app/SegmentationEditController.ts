@@ -402,7 +402,7 @@ export async function runRegionGrowToolAtClient(options: {
         eraseFromClassId?: number,
     ) => number;
     invalidateActiveRoiStats: () => void;
-    scheduleAxisRender: (axis: ViewAxis) => void;
+    scheduleSliceRender: () => void;
     scheduleActiveRoiStatsRefresh: (options?: { force?: boolean }) => void;
     updatePixelInfo: () => void;
     schedule3DMaskSync: (options?: { immediate?: boolean; render?: boolean }) => void;
@@ -457,7 +457,7 @@ export async function runRegionGrowToolAtClient(options: {
         }
         if (changedTotal > 0) {
             options.invalidateActiveRoiStats();
-            options.scheduleAxisRender(options.axis);
+            options.scheduleSliceRender();
             options.scheduleActiveRoiStatsRefresh({ force: true });
             options.updatePixelInfo();
             options.schedule3DMaskSync({ immediate: true, render: true });
