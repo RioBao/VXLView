@@ -27,7 +27,7 @@ const chromePath = process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Ap
 
 const VIEWS = ['canvasXY', 'canvasXZ', 'canvasYZ', 'canvas3D'];
 /** Largest accepted mean difference per pixel, in grey levels of 255. */
-const LIMIT = { canvasXY: 0.1, canvasXZ: 0.1, canvasYZ: 0.1, canvas3D: 4 };
+const LIMIT = { canvasXY: 0.1, canvasXZ: 0.1, canvasYZ: 0.1, canvas3D: 1 };
 
 const select = (page, selector, value) => page.$eval(selector, (el, v) => {
     el.value = v;
@@ -55,17 +55,16 @@ const STEPS = {
     },
     brush: async (page) => {
         await click(page, '#segToolBrushBtn');
+        const voxels = () => page.$eval('#segStatsVoxels', el => el.textContent);
+        const before = await voxels();
         const box = await (await page.$('#canvasXY')).boundingBox();
-        await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.3);
+        // Near the top edge, clear of the tool panel.
+        await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.12);
         await page.mouse.down();
-        await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.3, { steps: 8 });
+        await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.12, { steps: 8 });
         await page.mouse.up();
         await page.mouse.move(2, 2);
-        // A stroke doesn't redraw every view by itself; toggling the crosshair twice does.
-        for (let i = 0; i < 2; i++) {
-            await new Promise(resolve => setTimeout(resolve, 500));
-            await page.keyboard.press('c');
-        }
+        await page.waitForFunction(v => document.getElementById('segStatsVoxels').textContent !== v, { timeout: 10000 }, before);
     },
 };
 

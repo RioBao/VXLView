@@ -212,14 +212,15 @@ fn fs(in: VertexOutput) -> @location(0) vec4f {
     var maxVal: f32 = -1e20;
     var minVal: f32 = 1e20;
     var sumVal: f32 = 0.0;
-    var sampleCount: f32 = 0.0;
+    var sampleWeight: f32 = 0.0;
     var accumColor = vec4f(0.0, 0.0, 0.0, 0.0);
     var overlayAccum = vec4f(0.0, 0.0, 0.0, 0.0);
     var hitVolume = false;
 
     var t = tStart;
 
-    for (var i = 0u; i < numSteps; i++) {
+    // Steps are at least half a baseStep, so twice numSteps always reaches the far side.
+    for (var i = 0u; i < 2u * numSteps + 2u; i++) {
         if (t > tRange.y) { break; }
 
         let pos = rayOrigin + rayDir * t;
@@ -231,7 +232,7 @@ fn fs(in: VertexOutput) -> @location(0) vec4f {
         let brick = lookupBrick(voxPos);
         if (brick.y < u.displayMin) {
             // Empty brick — skip ahead by one brick width
-            t += brickNormSize;
+            t += max(brickNormSize, baseStep);
             continue;
         }
 
@@ -264,8 +265,9 @@ fn fs(in: VertexOutput) -> @location(0) vec4f {
                 minVal = min(minVal, val);
             }
             case 2u: { // Average
-                sumVal += val;
-                sampleCount += 1.0;
+                // Weighted by step length: samples are denser near surfaces
+                sumVal += val * adaptiveStep;
+                sampleWeight += adaptiveStep;
             }
             case 3u: { // Compositing (front-to-back)
                 let tf = lookupTF(val);
@@ -315,7 +317,7 @@ fn fs(in: VertexOutput) -> @location(0) vec4f {
         case 0u: { resultVal = maxVal; }
         case 1u: { resultVal = minVal; }
         case 2u: {
-            resultVal = select(0.0, sumVal / sampleCount, sampleCount > 0.0);
+            resultVal = select(0.0, sumVal / sampleWeight, sampleWeight > 0.0);
         }
         default: { resultVal = maxVal; }
     }
