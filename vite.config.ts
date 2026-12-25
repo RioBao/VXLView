@@ -135,6 +135,8 @@ function testDataPlugin(): Plugin {
 }
 
 const MAX_PUBLIC_FILE_BYTES = 5 * 1024 * 1024;
+/** The one larger file that is meant to ship. */
+const SAMPLE_SCAN = path.resolve(__dirname, 'public/samples/desert-iguana.nii.gz');
 
 /** Build only: refuse to copy large files (datasets, packages) from public/ into dist/. */
 function publicSizeGuardPlugin(): Plugin {
@@ -149,7 +151,7 @@ function publicSizeGuardPlugin(): Plugin {
                 for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
                     const full = path.join(dir, entry.name);
                     if (entry.isDirectory()) walk(full);
-                    else if (fs.statSync(full).size > MAX_PUBLIC_FILE_BYTES) {
+                    else if (full !== SAMPLE_SCAN && fs.statSync(full).size > MAX_PUBLIC_FILE_BYTES) {
                         oversized.push(path.relative(__dirname, full));
                     }
                 }

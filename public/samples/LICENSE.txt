@@ -1,0 +1,15 @@
+desert-iguana.nii.gz
+
+CT scan of a desert iguana (Dipsosaurus dorsalis) from Dr. Jessie Maisano,
+University of Texas High-Resolution X-ray CT Facility, archive 0787.
+Specimen: http://digimorph.org/specimens/Dipsosaurus_dorsalis/
+NIfTI version distributed by Chris Rorden with MRIcroGL and NiiVue:
+https://github.com/neurolabusc/niivue-images
+The file is unmodified apart from its name.
+
+License: Creative Commons Attribution-NonCommercial 4.0 International
+https://creativecommons.org/licenses/by-nc/4.0/
+
+This scan is not covered by the Apache-2.0 license of VXL View. If you use
+VXL View commercially, leave this folder and the sample button out of your
+copy.

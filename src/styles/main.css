@@ -73,11 +73,45 @@ body {
     border-radius: var(--radius);
 }
 
-.placeholder {
+.placeholder:not([hidden]) {
+    position: absolute;
+    z-index: 5;
     text-align: center;
     color: var(--text-muted);
-    max-width: min(90%, 740px);
-    padding: 2rem;
+    width: min(90%, 440px);
+    padding: 1.25rem 1.5rem;
+    border: 1px solid var(--sep);
+    border-radius: var(--radius);
+    background: var(--panel);
+}
+
+.placeholder a {
+    color: inherit;
+}
+
+.placeholder-actions {
+    display: flex;
+    gap: 10px;
+    margin: 1rem 0;
+}
+
+.placeholder-actions button {
+    flex: 1 0 34px;
+    height: 34px;
+}
+
+@media (max-width: 600px) {
+    /* Clear of the tool dock on the left. */
+    .placeholder:not([hidden]) {
+        left: 72px;
+        right: 12px;
+        width: auto;
+        padding: 1rem;
+    }
+
+    .placeholder-actions {
+        flex-direction: column;
+    }
 }
 
 .placeholder p {

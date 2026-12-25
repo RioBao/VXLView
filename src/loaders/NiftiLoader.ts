@@ -4,10 +4,9 @@ import { voxelSpacing } from '../data/voxelSize.js';
 
 /** Load a NIfTI (.nii or .nii.gz) file into a VolumeData */
 export async function loadNifti(file: File): Promise<VolumeData> {
-    const isGz = file.name.toLowerCase().endsWith('.nii.gz');
-
     let buffer = await file.arrayBuffer();
-    if (isGz) {
+    // By content, not name: some servers unpack a .gz file on the way.
+    if (buffer.byteLength > 2 && new DataView(buffer).getUint16(0) === 0x1f8b) {
         buffer = await decompressGzip(buffer);
     }
 

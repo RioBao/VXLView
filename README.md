@@ -4,9 +4,11 @@
 
 ### [▶ Open the viewer at vxlview.com](https://vxlview.com)
 
-Then drop a scan on the page: RAW, DICOM, NIfTI, TIFF or `.vxl`. It stays on your computer.
+Then click **Try a sample scan**, or drop your own on the page: RAW, DICOM, NIfTI, TIFF or `.vxl`. Your files stay on your computer.
 
-![A synthetic part in three slice views and 3D, with a measured diameter and a marked insert](docs/screenshot.png)
+![CT scan of a desert iguana skull in three slice views and 3D](docs/screenshot.png)
+
+<sub>Sample scan: desert iguana (*Dipsosaurus dorsalis*), Dr. Jessie Maisano, [University of Texas High-Resolution X-ray CT Facility](http://digimorph.org/specimens/Dipsosaurus_dorsalis/), archive 0787, via [NiiVue](https://github.com/neurolabusc/niivue-images). [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).</sub>
 
 A browser viewer for industrial CT volumes, built with WebGPU and vanilla TypeScript. It shows three orthogonal slice views and a 3D view, opens files larger than memory, and streams remote volumes one slice at a time.
 
@@ -177,5 +179,7 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md). See [CONTRIBUTI
 ## License
 
 VXL View is licensed under [Apache-2.0](LICENSE). The "VXL View" name and logos are not covered: you may keep them in unmodified copies, but please use your own in a modified version you distribute.
+
+The sample scan and the screenshot of it are not under Apache-2.0 but [CC BY-NC 4.0](public/samples/LICENSE.txt), which does not allow commercial use. If you use the viewer commercially, leave `public/samples/` and the sample button out of your copy.
 
 Third-party notices are in [public/THIRD-PARTY-NOTICES.txt](public/THIRD-PARTY-NOTICES.txt).

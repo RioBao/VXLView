@@ -12,6 +12,7 @@ The first release of VXL View, a rewrite of the [CTViewer](https://github.com/Ri
 ### Files
 - Opens RAW with metadata, DICOM (series, multi-frame and enhanced), NIfTI, TIFF, common image formats and VXL
 - Files stay on your computer
+- A sample scan of a desert iguana to try the viewer with (see [its credit and license](public/samples/LICENSE.txt))
 - The VXL format streams a scan from any web host with Range support, one request per slice; a command-line packer creates the files
 
 ### Inspection

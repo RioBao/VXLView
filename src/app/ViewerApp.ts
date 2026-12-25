@@ -4,7 +4,7 @@ import { RENDER_MODE, type MIPRenderer } from '../gpu/MIPRenderer.js';
 import { TF_PRESETS } from '../gpu/TransferFunction.js';
 import { setVoxelSize } from '../data/voxelSize.js';
 import { UIState } from './UIState.js';
-import { FilePicker, type GroupResult } from './FilePicker.js';
+import { FilePicker, groupFiles, type GroupResult } from './FilePicker.js';
 import { OverlayDockManager } from './OverlayDockManager.js';
 import { Mask3DController } from './Mask3DController.js';
 import { HistogramController } from './HistogramController.js';
@@ -201,6 +201,9 @@ function getNormalizedTravel(from: number, to: number, size: number): number {
     const denom = Math.max(1, size - 1);
     return Math.max(0, Math.min(1, Math.abs(to - from) / denom));
 }
+
+/** Credit and license are in public/samples/LICENSE.txt. */
+const SAMPLE_SCAN = 'samples/desert-iguana.nii.gz';
 
 function formatRulerDistance(dist: number, unit: string): string {
     if (dist >= 100) return `${Math.round(dist)} ${unit}`;
@@ -733,7 +736,10 @@ export class ViewerApp {
             this.uiState.update({ gpuAvailable: true });
 
             this.ct3DView.style.display = 'grid';
-            this.placeholder.style.display = 'none';
+            // The start card stays until something is opened.
+            this.placeholder.hidden = ['manifest', 'zip', 'vxl'].some(key => queryParams.has(key));
+            this.uiState.on('loading', ({ loading }) => { this.placeholder.hidden = loading || !!this.volume; });
+            this.uiState.on('fileloaded', () => { this.placeholder.hidden = true; });
             this.mipRenderer.clear();
         } catch (err) {
             console.error('Graphics initialization failed:', err);
@@ -744,6 +750,9 @@ export class ViewerApp {
 
         // File picker
         this.filePicker = new FilePicker(fileInput, dropZone, (result) => this.handleFiles(result));
+
+        document.getElementById('startOpenBtn')?.addEventListener('click', () => this.filePicker?.open());
+        document.getElementById('sampleBtn')?.addEventListener('click', () => void this.openSample());
 
         // Controls
         this.initControls();
@@ -1989,6 +1998,27 @@ export class ViewerApp {
             this.sharePackageBtn.style.display = pkg.isShareConfigured() ? '' : 'none';
             (this.sharePackageBtn as HTMLButtonElement).disabled = !canShare;
         }
+    }
+
+    /** Download the sample scan and open it like a local file. */
+    private async openSample(): Promise<void> {
+        this.uiState.setLoading(true);
+        this.loadingOverlay.showLoading('Downloading sample scan...');
+        const loadGeneration = this.volumeLoadGeneration;
+        let file: File;
+        try {
+            const response = await fetch(`${import.meta.env.BASE_URL}${SAMPLE_SCAN}`);
+            if (!response.ok) throw new Error(`The sample scan could not be downloaded (HTTP ${response.status}).`);
+            file = new File([await response.blob()], SAMPLE_SCAN.split('/').pop()!);
+        } catch (err) {
+            if (loadGeneration !== this.volumeLoadGeneration) return;
+            this.uiState.setLoading(false);
+            this.loadingOverlay.showError(err instanceof Error ? err.message : String(err));
+            return;
+        }
+        // Another file was opened during the download.
+        if (loadGeneration !== this.volumeLoadGeneration) return;
+        await this.handleFiles(groupFiles([file]));
     }
 
     private async handleFiles({ groups, warnings }: GroupResult): Promise<void> {
