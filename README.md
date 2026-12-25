@@ -38,6 +38,8 @@ Open `sample.raw` and `sample.json` together to try it out. To host the build in
 | TIFF | `.tif`, `.tiff` | Single and multi-page stacks (8/16-bit grayscale) |
 | 2D Images | `.png`, `.jpg`, `.bmp`, etc. | Loaded as single-slice volumes via canvas |
 
+Files that don't state a voxel size (most TIFFs and images) are measured in voxels. Click the dataset info in the footer to enter a size in mm.
+
 ## Architecture
 
 | Folder | Contents |
@@ -128,7 +130,7 @@ npx tsx tools/vxl-pack.ts --xy-only input.raw meta.json output.vxl
 npx tsx tools/vxl-pack.ts --memory-mb=1024 input.raw meta.json output.vxl
 ```
 
-Metadata file can be `.json`, `.volumeinfo`, or `.dat`. The RAW file is read in passes and never held whole. `npm run test:vxl` checks the writer against the format definition.
+Metadata file can be `.json`, `.volumeinfo`, or `.dat`. The RAW file is read in passes and never held whole. `npm test` checks the writer against the format definition, and the loaders.
 
 ### Loading Sequence
 

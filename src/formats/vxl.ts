@@ -57,7 +57,10 @@ export interface VxlContainer {
     dtype: VxlDtype;
     /** Full-resolution dimensions (same as the last level's). */
     dims: Dims;
+    /** Voxel size in mm. */
     spacing: Dims;
+    /** The source gave no voxel size; `spacing` is a placeholder. */
+    spacingUnknown?: boolean;
     valueMin: number;
     valueMax: number;
     /** Smallest first; the last entry is full resolution. */
@@ -183,6 +186,7 @@ export function parseVxl(buffer: ArrayBuffer): VxlContainer {
     const axisMask = v.getUint8(9);
     const dims: Dims = [v.getUint32(16, true), v.getUint32(20, true), v.getUint32(24, true)];
     const spacing: Dims = [v.getFloat32(28, true), v.getFloat32(32, true), v.getFloat32(36, true)];
+    const spacingUnknown = v.getUint8(10) === 1;
     const valueMin = v.getFloat32(40, true);
     const valueMax = v.getFloat32(44, true);
 
@@ -199,7 +203,7 @@ export function parseVxl(buffer: ArrayBuffer): VxlContainer {
         });
     }
     if (!levels[levelCount - 1].offsets.xy) throw new Error('VXL file has no xy stack');
-    return { dtype, dims, spacing, valueMin, valueMax, levels };
+    return { dtype, dims, spacing, spacingUnknown, valueMin, valueMax, levels };
 }
 
 /** Encode header + level table. */
@@ -214,7 +218,8 @@ export function encodeVxlPrefix(container: VxlContainer): ArrayBuffer {
     v.setUint32(4, VXL_VERSION, true);
     v.setUint8(8, container.dtype);
     v.setUint8(9, axisMask);
-    // bytes 10-11 reserved
+    v.setUint8(10, container.spacingUnknown ? 1 : 0);
+    // byte 11 reserved
     v.setUint32(12, container.levels.length, true);
     container.dims.forEach((n, i) => v.setUint32(16 + i * 4, n, true));
     container.spacing.forEach((s, i) => v.setFloat32(28 + i * 4, s, true));

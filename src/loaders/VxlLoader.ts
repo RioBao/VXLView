@@ -96,6 +96,7 @@ export async function openVxlFile(file: File): Promise<{ rawFile: File; metadata
             dimensions: full.dims,
             dataType,
             spacing: container.spacing,
+            spacingUnknown: container.spacingUnknown || undefined,
             min: container.valueMin,
             max: container.valueMax,
         },

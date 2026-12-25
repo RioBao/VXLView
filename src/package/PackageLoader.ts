@@ -234,6 +234,7 @@ export class PackageLoader {
             dimensions: full.dims,
             dataType,
             spacing: container.spacing,
+            spacingUnknown: container.spacingUnknown || undefined,
             min: container.valueMin,
             max: container.valueMax,
         });

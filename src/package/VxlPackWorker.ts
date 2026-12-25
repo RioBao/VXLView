@@ -101,6 +101,7 @@ async function pack(req: PackRequest): Promise<void> {
     const chunks = writeVxl({
         dataType,
         spacing: req.spacing,
+        spacingUnknown: req.spacingUnknown,
         valueMin: req.valueMin,
         valueMax: req.valueMax,
         axes: req.axes,

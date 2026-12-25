@@ -32,12 +32,14 @@ src/
     VolumeData.ts                    # 3D volume container, slice extraction, min/max
     StreamingVolumeData.ts           # Bricked streaming volume (local HTTP Range)
     NetworkVolumeData.ts             # Remote HTTP Range streaming: one request per slice, LRU slice cache
+    voxelSize.ts                     # Voxel size in mm, or marked unknown when the file has none
     VolumeStore.ts                   # ViewerVolume union type
   formats/
     vxl.ts                           # VXL container format: slice stacks per axis + level pyramid (shared browser + CLI)
     vxlWriter.ts                     # Streaming VXL writer (browser pack worker + CLI)
   loaders/
     VolumeLoader.ts                  # Dispatch FileGroup → appropriate loader
+    rawMetadata.ts                   # .json/.volumeinfo/.dat parsers for RAW volumes
     RawLoader.ts                     # RAW + JSON/volumeinfo/DAT metadata
     DicomLoader.ts                   # DICOM binary parser, series/multi-frame
     NiftiLoader.ts                   # NIfTI-1 (.nii, .nii.gz)
@@ -59,6 +61,7 @@ src/
 tools/
   vxl-pack.ts                        # CLI packer: RAW + metadata → .vxl (slice stacks + pyramid)
   vxl-selftest.ts                    # Writer/format self-test (npm run test:vxl)
+  loader-selftest.ts                 # Voxel size and grey values per file format (npm run test:loaders)
   bench/                             # Load-time benchmark + view regression checks, incl. WebGPU vs WebGL (headless Chrome, real GPU)
 ```
 

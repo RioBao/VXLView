@@ -3,6 +3,7 @@ import type { IFD } from 'utif2';
 import { VolumeData } from '../data/VolumeData.js';
 import type { VoxelTypedArray } from '../types.js';
 import { swapBytesInPlace } from '../data/byteOrder.js';
+import { voxelSpacing } from '../data/voxelSize.js';
 
 /** Read a numeric tag value from an IFD, returning a fallback if absent */
 function tagVal(ifd: IFD, key: string, fallback: number): number {
@@ -146,7 +147,7 @@ export async function loadTiffStack(
     return new VolumeData(volume!, {
         dimensions: [width, height, files.length],
         dataType: volumeDataType(format),
-        spacing: [1.0, 1.0, 1.0],
+        ...voxelSpacing(),
     });
 }
 
@@ -177,7 +178,7 @@ function loadMultiPageTiff(buffer: ArrayBuffer, ifds: IFD[]): VolumeData {
     return new VolumeData(volume, {
         dimensions: [width, height, numSlices],
         dataType: volumeDataType(format),
-        spacing: [1.0, 1.0, 1.0],
+        ...voxelSpacing(),
     });
 }
 
@@ -195,7 +196,7 @@ function loadSinglePage(buffer: ArrayBuffer, ifd: IFD): VolumeData {
         return new VolumeData(data, {
             dimensions: [width, height, 1],
             dataType: volumeDataType(format),
-            spacing: [1.0, 1.0, 1.0],
+            ...voxelSpacing(),
         });
     }
 
@@ -211,7 +212,7 @@ function loadSinglePage(buffer: ArrayBuffer, ifd: IFD): VolumeData {
     return new VolumeData(data, {
         dimensions: [width, height, 3],
         dataType: 'uint8',
-        spacing: [1.0, 1.0, 1.0],
+        ...voxelSpacing(),
         isRGB: true,
     });
 }

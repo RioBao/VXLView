@@ -26,11 +26,13 @@ import {
     writeVxl,
     type VxlLevelSource,
 } from '../src/formats/vxlWriter.js';
+import { voxelSpacing } from '../src/data/voxelSize.js';
 
 interface VolumeMetadata {
     dimensions: [number, number, number];
     dataType: 'uint8' | 'uint16' | 'float32';
     spacing: [number, number, number];
+    spacingUnknown?: boolean;
     min?: number;
     max?: number;
     byteOrder?: 'little-endian' | 'big-endian';
@@ -61,7 +63,7 @@ function parseJSON(text: string): VolumeMetadata {
     return {
         dimensions: obj.dimensions,
         dataType:   obj.dataType,
-        spacing:    obj.spacing ?? [1.0, 1.0, 1.0],
+        ...voxelSpacing(obj.spacing),
         min:        obj.min,
         max:        obj.max,
         byteOrder:  normalizeByteOrder(obj.byteOrder),
@@ -102,11 +104,7 @@ function parseVolumeinfo(text: string): VolumeMetadata {
     return {
         dimensions: [nx, ny, nz],
         dataType,
-        spacing: [
-            parseFloat(section.VoxelSizeX) || 1.0,
-            parseFloat(section.VoxelSizeY) || 1.0,
-            parseFloat(section.VoxelSizeZ) || 1.0,
-        ],
+        ...voxelSpacing([section.VoxelSizeX, section.VoxelSizeY, section.VoxelSizeZ].map(parseFloat)),
         min: section.Min !== undefined ? parseFloat(section.Min) : undefined,
         max: section.Max !== undefined ? parseFloat(section.Max) : undefined,
     };
@@ -135,7 +133,7 @@ function parseDat(text: string): VolumeMetadata {
     return {
         dimensions: resolution as [number, number, number],
         dataType,
-        spacing: [spacingVals[0] || 1.0, spacingVals[1] || 1.0, spacingVals[2] || 1.0],
+        ...voxelSpacing(spacingVals),
     };
 }
 
@@ -216,7 +214,7 @@ async function main(): Promise<void> {
     const meta = parseMetadataFile(metaPath);
     const [nx, ny, nz] = meta.dimensions;
     const bpv = bytesPerVoxel(meta.dataType);
-    log(`Volume: ${nx}x${ny}x${nz} ${meta.dataType}, spacing ${meta.spacing.join(' x ')}`);
+    log(`Volume: ${nx}x${ny}x${nz} ${meta.dataType}, voxel size ${meta.spacingUnknown ? 'unknown' : `${meta.spacing.join(' x ')} mm`}`);
     const expectedBytes = nx * ny * nz * bpv;
     const rawSize = fs.statSync(rawPath).size;
     if (rawSize < expectedBytes) {
@@ -241,7 +239,7 @@ async function main(): Promise<void> {
     for (const level of levels) log(`  level ${level.dims.join('x')}`);
 
     const axes: ViewAxis[] = xyOnly ? ['xy'] : [...VXL_AXES];
-    const options = { dataType: meta.dataType, spacing: meta.spacing, valueMin, valueMax, axes };
+    const options = { dataType: meta.dataType, spacing: meta.spacing, spacingUnknown: meta.spacingUnknown, valueMin, valueMax, axes };
     const { totalBytes } = planVxl(options, levels.map(l => l.dims));
     log(`Writing ${outPath}: ${(totalBytes / MB).toFixed(1)} MB (${axes.join(', ')} stacks)`);
 

@@ -147,6 +147,7 @@ export class NetworkVolumeData {
             dimensions: container.dims,
             dataType: this.dataType,
             spacing: container.spacing,
+            spacingUnknown: container.spacingUnknown || undefined,
             min: container.valueMin,
             max: container.valueMax,
         };

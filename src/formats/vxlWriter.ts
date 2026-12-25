@@ -38,6 +38,7 @@ export interface VxlLevelSource {
 export interface VxlWriteOptions {
     dataType: VoxelDataType;
     spacing: Dims;
+    spacingUnknown?: boolean;
     valueMin: number;
     valueMax: number;
     /** Stacks to store: all three for streaming over HTTP, ['xy'] for files that are read whole. */
@@ -73,7 +74,7 @@ export function memoryLevel(data: VoxelTypedArray, dims: Dims): VxlLevelSource {
 
 /** Header + level table and the exact file size for a set of levels. */
 export function planVxl(
-    opts: Pick<VxlWriteOptions, 'dataType' | 'spacing' | 'valueMin' | 'valueMax' | 'axes'>,
+    opts: Pick<VxlWriteOptions, 'dataType' | 'spacing' | 'spacingUnknown' | 'valueMin' | 'valueMax' | 'axes'>,
     levelDims: Dims[],
 ): { container: VxlContainer; totalBytes: number } {
     const { levels, totalBytes } = layoutVxl(levelDims, opts.axes, bytesPerVoxel(opts.dataType));
@@ -81,6 +82,7 @@ export function planVxl(
         dtype: voxelDataTypeToVxlDtype(opts.dataType),
         dims: levelDims[levelDims.length - 1],
         spacing: opts.spacing,
+        spacingUnknown: opts.spacingUnknown,
         valueMin: opts.valueMin,
         valueMax: opts.valueMax,
         levels,

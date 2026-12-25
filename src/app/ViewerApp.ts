@@ -2,6 +2,7 @@ import { createGraphics } from '../gpu/graphics.js';
 import type { SliceRenderer } from '../gpu/SliceRenderer.js';
 import { RENDER_MODE, type MIPRenderer } from '../gpu/MIPRenderer.js';
 import { TF_PRESETS } from '../gpu/TransferFunction.js';
+import { setVoxelSize } from '../data/voxelSize.js';
 import { UIState } from './UIState.js';
 import { FilePicker, type GroupResult } from './FilePicker.js';
 import { OverlayDockManager } from './OverlayDockManager.js';
@@ -201,10 +202,10 @@ function getNormalizedTravel(from: number, to: number, size: number): number {
     return Math.max(0, Math.min(1, Math.abs(to - from) / denom));
 }
 
-function formatRulerDistance(dist: number): string {
-    if (dist >= 100) return `${Math.round(dist)} mm`;
-    if (dist >= 10) return `${dist.toFixed(1)} mm`;
-    return `${dist.toFixed(2)} mm`;
+function formatRulerDistance(dist: number, unit: string): string {
+    if (dist >= 100) return `${Math.round(dist)} ${unit}`;
+    if (dist >= 10) return `${dist.toFixed(1)} ${unit}`;
+    return `${dist.toFixed(2)} ${unit}`;
 }
 
 function formatBytes(bytes: number): string {
@@ -400,6 +401,7 @@ export class ViewerApp {
     private histogramPinBtn: HTMLElement | null = null;
     private footerInfoPanel: HTMLElement | null = null;
     private footerInfoGrid: HTMLElement | null = null;
+    private voxelSizeForm: HTMLElement | null = null;
     private segmentationOverlay: HTMLElement | null = null;
     private segmentationGrip: HTMLElement | null = null;
     private segmentationPinBtn: HTMLElement | null = null;
@@ -669,6 +671,7 @@ export class ViewerApp {
         this.histogramPinBtn = document.getElementById('histogramPinBtn');
         this.footerInfoPanel = document.getElementById('footerInfoPanel');
         this.footerInfoGrid = document.getElementById('footerInfoGrid');
+        this.voxelSizeForm = document.getElementById('voxelSizeForm');
         this.segmentationOverlay = document.getElementById('segmentationOverlay');
         this.segmentationGrip = document.getElementById('segmentationGrip');
         this.segmentationPinBtn = document.getElementById('segmentationPinBtn');
@@ -2866,7 +2869,7 @@ export class ViewerApp {
         // Label
         const dist = this.computeRulerDistance(axis, m.start, m.end);
         if (dist < 0.001) return;
-        const label = formatRulerDistance(dist);
+        const label = formatRulerDistance(dist, this.volume?.metadata.spacingUnknown ? 'voxels' : 'mm');
         const fontSize = Math.round(12 * dpr);
         ctx.font = `600 ${fontSize}px 'Manrope','Segoe UI',sans-serif`;
         const tw = ctx.measureText(label).width;
@@ -3297,6 +3300,17 @@ export class ViewerApp {
         if (this.footerInfoPanel) {
             this.addManagedEventListener(this.footerInfoPanel, 'mousedown', (e) => e.stopPropagation());
         }
+        if (this.voxelSizeForm) {
+            this.addManagedEventListener(this.voxelSizeForm, 'submit', (e) => {
+                e.preventDefault();
+                const mm = Number((document.getElementById('voxelSizeInput') as HTMLInputElement).value);
+                if (!this.volume || !(mm > 0)) return;
+                setVoxelSize(this.volume, mm);
+                this.refreshFooterInfoDetails();
+                this.getSegmentationFeature().scheduleActiveRoiStatsRefresh({ force: true });
+                this.scheduleSliceRender(); // ruler labels
+            });
+        }
 
         if (this.histogramToggleBtn) {
             this.addManagedEventListener(this.histogramToggleBtn, 'click', (e) => {
@@ -3622,6 +3636,7 @@ export class ViewerApp {
         if (!this.footerInfoGrid) return;
         const volume = this.volume;
         if (!volume) {
+            if (this.voxelSizeForm) this.voxelSizeForm.hidden = true;
             this.footerInfoGrid.innerHTML = '<span class="footer-info-label">Status</span><span class="footer-info-value">No volume loaded</span>';
             return;
         }
@@ -3639,7 +3654,12 @@ export class ViewerApp {
         const memoryLabel = `${info.memorySizeMB} MB`;
         const bytesLabel = formatBytes(estimateVolumeBytes(info.dimensions, info.dataType));
         const voxelCount = nx * ny * nz;
-        const spacingLabel = `${formatNumeric(sx, 3)} x ${formatNumeric(sy, 3)} x ${formatNumeric(sz, 3)}`;
+        const { spacingUnknown } = volume.metadata;
+        const spacingLabel = spacingUnknown
+            ? 'Unknown (measuring in voxels)'
+            : `${[sx, sy, sz].map(v => formatNumeric(v, v < 0.1 ? 5 : 3)).join(' x ')} mm`;
+        // Offered only when the file had no voxel size; stays, so a typo can be corrected.
+        if (this.voxelSizeForm) this.voxelSizeForm.hidden = spacingUnknown === undefined;
 
         this.footerInfoGrid.innerHTML = `
             <span class="footer-info-label">Dimensions</span><span class="footer-info-value">${nx} x ${ny} x ${nz}</span>

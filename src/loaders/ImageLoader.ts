@@ -1,4 +1,5 @@
 import { VolumeData } from '../data/VolumeData.js';
+import { voxelSpacing } from '../data/voxelSize.js';
 
 /** Load a 2D image (PNG, JPG, etc.) into a VolumeData */
 export async function loadImage(file: File): Promise<VolumeData> {
@@ -32,7 +33,7 @@ export async function loadImage(file: File): Promise<VolumeData> {
             return new VolumeData(data, {
                 dimensions: [width, height, 1],
                 dataType: 'uint8',
-                spacing: [1.0, 1.0, 1.0],
+                ...voxelSpacing(),
             });
         }
 
@@ -47,7 +48,7 @@ export async function loadImage(file: File): Promise<VolumeData> {
         return new VolumeData(data, {
             dimensions: [width, height, 3],
             dataType: 'uint8',
-            spacing: [1.0, 1.0, 1.0],
+            ...voxelSpacing(),
             isRGB: true,
         });
     } finally {

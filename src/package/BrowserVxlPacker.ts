@@ -12,6 +12,7 @@ export interface PackRequest {
     dataType: VoxelDataType;
     dims: Dims;
     spacing: Dims;
+    spacingUnknown?: boolean;
     valueMin: number;
     valueMax: number;
     /** All three for a volume that will be streamed; ['xy'] for one that is downloaded whole. */

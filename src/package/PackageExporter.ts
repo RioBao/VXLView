@@ -17,7 +17,7 @@
 
 import { Zip, ZipPassThrough } from 'fflate';
 import type { VolumeData } from '../data/VolumeData.js';
-import type { VoxelDataType } from '../types.js';
+import type { VolumeMetadata, VoxelDataType } from '../types.js';
 import type { ROIEntry } from '../segmentation/ROIModel.js';
 import type { SegmentationStore } from '../segmentation/SegmentationStore.js';
 import type { InspectionNote, ViewSnapshot } from '../inspection/InspectionTypes.js';
@@ -49,6 +49,7 @@ export interface ExternalVolumeRef {
 export interface StreamingVolumeRef {
     readonly dimensions: [number, number, number];
     readonly spacing: [number, number, number];
+    readonly metadata: VolumeMetadata;
     readonly dataType: VoxelDataType;
     readonly min: number;
     readonly max: number;
@@ -173,6 +174,7 @@ async function packVolumeStreamed(
         dataType: volume.dataType as VoxelDataType,
         dims: volume.dimensions,
         spacing: volume.spacing,
+        spacingUnknown: volume.metadata.spacingUnknown,
         valueMin: volume.min,
         valueMax: volume.max,
         axes,

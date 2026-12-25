@@ -2116,6 +2116,25 @@ button.active {
     white-space: nowrap;
 }
 
+.footer-voxel-size:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    font-size: 0.74rem;
+    color: #9ba5b3;
+}
+
+.footer-voxel-size input {
+    width: 90px;
+    padding: 5px 8px;
+    border: 1px solid var(--sep);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.05);
+    color: #e0e7f1;
+    font: inherit;
+}
+
 .fullscreen {
     position: fixed;
     inset: 0;

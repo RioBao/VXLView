@@ -1,5 +1,6 @@
 import type { VolumeMetadata } from '../types.js';
 import { VolumeData } from '../data/VolumeData.js';
+import { voxelSpacing } from '../data/voxelSize.js';
 
 /** Load a NIfTI (.nii or .nii.gz) file into a VolumeData */
 export async function loadNifti(file: File): Promise<VolumeData> {
@@ -54,11 +55,10 @@ function parseNifti(buffer: ArrayBuffer): { data: Float32Array; metadata: Volume
         pixdim.push(view.getFloat32(76 + i * 4, littleEndian));
     }
 
-    const spacing: [number, number, number] = [
-        pixdim[1] > 0 ? pixdim[1] : 1.0,
-        pixdim[2] > 0 ? pixdim[2] : 1.0,
-        pixdim[3] > 0 ? pixdim[3] : 1.0,
-    ];
+    // xyzt_units: 1 = metres, 2 = mm, 3 = microns; 0 (not set) is read as mm by convention.
+    const spaceUnit = view.getUint8(123) & 7;
+    const toMm = spaceUnit === 1 ? 1000 : spaceUnit === 3 ? 0.001 : 1;
+    const { spacing, spacingUnknown } = voxelSpacing([pixdim[1], pixdim[2], pixdim[3]].map(v => v * toMm));
 
     const qformCode = view.getInt16(252, littleEndian);
     const sformCode = view.getInt16(254, littleEndian);
@@ -125,6 +125,7 @@ function parseNifti(buffer: ArrayBuffer): { data: Float32Array; metadata: Volume
             dimensions: oriented.dims,
             dataType: 'float32',
             spacing: orientedSpacing,
+            spacingUnknown,
             description: dim4 > 1 ? 'NIfTI (first volume)' : 'NIfTI',
         },
     };

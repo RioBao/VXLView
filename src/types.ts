@@ -56,7 +56,10 @@ export interface SegmentationSettings {
 export interface VolumeMetadata {
     dimensions: [number, number, number];
     dataType: VoxelDataType;
+    /** Voxel size in mm; 1×1×1 while `spacingUnknown` is true. */
     spacing: [number, number, number];
+    /** True: the file gave no voxel size. False: it didn't, but the user entered one. */
+    spacingUnknown?: boolean;
     byteOrder?: 'little-endian' | 'big-endian';
     isRGB?: boolean;
     min?: number;

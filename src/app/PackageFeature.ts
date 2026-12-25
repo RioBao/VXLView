@@ -240,6 +240,7 @@ export class PackageFeature {
             const spec: StreamingVolumeRef = {
                 dimensions: volume.dimensions,
                 spacing: volume.spacing,
+                metadata: volume.metadata,
                 dataType: volume.dataType,
                 min: volume.min,
                 max: volume.max,

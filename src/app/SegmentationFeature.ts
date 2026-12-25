@@ -1592,7 +1592,9 @@ export class SegmentationFeature {
         }
 
         voxelsEl.textContent = this.host.formatNumeric(stats.voxels, 0);
-        volumeEl.textContent = `${this.host.formatNumeric(stats.volume, 3)} mm3`;
+        volumeEl.textContent = this.host.getVolume()?.metadata.spacingUnknown
+            ? 'Unknown voxel size'
+            : `${this.host.formatNumeric(stats.volume, 3)} mm³`;
         meanEl.textContent = this.host.formatNumeric(stats.mean, 2);
         stdEl.textContent = this.host.formatNumeric(stats.std, 2);
     }
