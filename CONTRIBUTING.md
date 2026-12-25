@@ -21,7 +21,9 @@ npm run test:vxl   # VXL writer/format self-test
 ```
 
 Loading speed matters here. For changes to loading or rendering, compare with
-`npm run bench` (see the header of `tools/bench/load-bench.mjs`).
+`npm run bench` (see the header of `tools/bench/load-bench.mjs`). After changing a
+shader or renderer, check that WebGPU and WebGL still draw the same pictures with
+`node tools/bench/verify-webgl.mjs testdata/sample/sample.raw testdata/sample/sample.json`.
 
 ## Guidelines
 

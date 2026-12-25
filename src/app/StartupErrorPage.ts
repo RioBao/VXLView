@@ -17,17 +17,17 @@ const GPU_COPY: Record<WebGPUUnavailableReason, ErrorCopy> = {
         ],
     },
     'no-api': {
-        title: 'This browser does not support WebGPU',
-        summary: 'The viewer uses WebGPU for rendering. This browser either does not include it '
-            + 'or it has been turned off, for example by an organization policy.',
+        title: 'This browser cannot show 3D graphics',
+        summary: 'The viewer needs WebGPU or WebGL 2 for rendering. This browser either does not include them '
+            + 'or they have been turned off, for example by an organization policy.',
         steps: [
             'Use a current version of Chrome or Edge (113 or newer), Firefox (141 or newer on Windows) or Safari (26 or newer).',
-            'On a managed PC, ask your IT team whether WebGPU is disabled by browser policy.',
+            'On a managed PC, ask your IT team whether WebGPU and WebGL are disabled by browser policy.',
         ],
     },
     'no-adapter': {
         title: 'No graphics adapter available',
-        summary: 'Your browser supports WebGPU, but it could not find a graphics processor to use. '
+        summary: 'Neither WebGPU nor WebGL 2 could find a graphics processor to use. '
             + 'This is common on virtual desktops (VDI), remote desktop sessions, and PCs where '
             + 'graphics acceleration is turned off or the graphics driver is blocked.',
         steps: [

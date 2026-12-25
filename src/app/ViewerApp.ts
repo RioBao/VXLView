@@ -1,6 +1,7 @@
-import { WebGPUContext } from '../gpu/WebGPUContext.js';
-import { SliceRenderer } from '../gpu/SliceRenderer.js';
-import { MIPRenderer, TF_PRESETS, RENDER_MODE } from '../gpu/MIPRenderer.js';
+import { createGraphics } from '../gpu/graphics.js';
+import type { SliceRenderer } from '../gpu/SliceRenderer.js';
+import { RENDER_MODE, type MIPRenderer } from '../gpu/MIPRenderer.js';
+import { TF_PRESETS } from '../gpu/TransferFunction.js';
 import { UIState } from './UIState.js';
 import { FilePicker, type GroupResult } from './FilePicker.js';
 import { OverlayDockManager } from './OverlayDockManager.js';
@@ -245,10 +246,10 @@ function estimateVolumeBytes(dimensions: [number, number, number], dataType: str
 
 /**
  * Top-level application orchestrator.
- * Manages WebGPU renderers, user interaction, histogram, and crosshairs.
+ * Manages renderers, user interaction, histogram, and crosshairs.
  */
 export class ViewerApp {
-    private gpu: WebGPUContext | null = null;
+    private maxTextureDimension3D = 0;
     private uiState = new UIState();
     private filePicker: FilePicker | null = null;
     private volumeStore = new VolumeStore();
@@ -709,30 +710,30 @@ export class ViewerApp {
         const fileInput = document.getElementById('fileInput') as HTMLInputElement;
         const dropZone = this.dropZoneEl;
 
-        // Initialize WebGPU
+        // Initialize graphics
         try {
-            this.gpu = await WebGPUContext.create();
-            this.uiState.update({ gpuAvailable: true });
             // Renderers silently stop drawing once the device is gone; tell the user.
-            this.gpu.onLost = (message) => {
+            const graphics = await createGraphics((message) => {
                 this.loadingOverlay.showWarning(
                     'Graphics device lost',
                     `The GPU stopped responding (${message}). This can happen with very large `
                     + 'volumes or after a driver reset. Reload the page to continue; unsaved '
                     + 'segmentation and notes will be lost, so export them first if you can.',
                 );
-            };
+            });
+            this.maxTextureDimension3D = graphics.maxTextureDimension3D;
 
             for (const axis of AXES) {
-                this.sliceRenderers[axis] = new SliceRenderer(this.gpu, this.sliceCanvases[axis]!);
+                this.sliceRenderers[axis] = graphics.createSliceRenderer(this.sliceCanvases[axis]!);
             }
-            this.mipRenderer = new MIPRenderer(this.gpu, this.canvas3D);
+            this.mipRenderer = graphics.createMIPRenderer(this.canvas3D);
+            this.uiState.update({ gpuAvailable: true });
 
             this.ct3DView.style.display = 'grid';
             this.placeholder.style.display = 'none';
             this.mipRenderer.clear();
         } catch (err) {
-            console.error('WebGPU initialization failed:', err);
+            console.error('Graphics initialization failed:', err);
             this.uiState.update({ gpuAvailable: false });
             showStartupError(err);
             return;
@@ -1524,7 +1525,7 @@ export class ViewerApp {
     }
 
     private canUploadDimsTo3D(nx: number, ny: number, nz: number): boolean {
-        const maxDim3D = this.gpu?.device.limits.maxTextureDimension3D ?? 0;
+        const maxDim3D = this.maxTextureDimension3D;
         if (nx > maxDim3D || ny > maxDim3D || nz > maxDim3D) return false;
         return this.estimate3DUploadBytesForDims(nx, ny, nz) <= MAX_SAFE_3D_UPLOAD_BYTES;
     }
@@ -1556,7 +1557,7 @@ export class ViewerApp {
         if (!lowOption || !midOption || !fullOption) return;
 
         const [nx, ny, nz] = volume.dimensions;
-        const maxDim3D = this.gpu?.device.limits.maxTextureDimension3D ?? 0;
+        const maxDim3D = this.maxTextureDimension3D;
 
         // Low (4x downsample)
         const lowNx = Math.ceil(nx / 4);
@@ -2539,7 +2540,7 @@ export class ViewerApp {
             if (gammaSlider) gammaSlider.value = String(state.mip.gamma);
             if (gammaValue) gammaValue.textContent = state.mip.gamma.toFixed(1);
             const renderModeSelect = document.getElementById('renderModeSelect') as HTMLSelectElement | null;
-            if (renderModeSelect) renderModeSelect.value = String(state.mip.renderMode);
+            if (renderModeSelect) renderModeSelect.value = String(this.mipRenderer.getRenderMode());
             const lightingToggle = document.getElementById('lightingToggle') as HTMLInputElement | null;
             if (lightingToggle) lightingToggle.checked = state.mip.lightingEnabled;
         }
@@ -2585,7 +2586,7 @@ export class ViewerApp {
             if (start.mip.renderMode !== state.mip.renderMode) {
                 this.mipRenderer.setRenderMode(state.mip.renderMode);
                 const renderModeSelect = document.getElementById('renderModeSelect') as HTMLSelectElement | null;
-                if (renderModeSelect) renderModeSelect.value = String(state.mip.renderMode);
+                if (renderModeSelect) renderModeSelect.value = String(this.mipRenderer.getRenderMode());
             }
             if (start.mip.lightingEnabled !== state.mip.lightingEnabled) {
                 this.mipRenderer.setLightingEnabled(state.mip.lightingEnabled);
@@ -3144,6 +3145,9 @@ export class ViewerApp {
         }
 
         if (renderModeSelect) {
+            if (!this.mipRenderer?.supportsCompositing) {
+                renderModeSelect.querySelector(`option[value="${RENDER_MODE.Compositing}"]`)?.remove();
+            }
             this.addManagedEventListener(renderModeSelect, 'change', () => {
                 const mode = parseInt(renderModeSelect.value, 10);
                 if (this.mipRenderer) {

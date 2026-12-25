@@ -15,7 +15,7 @@ A browser viewer for industrial CT volumes, built with WebGPU and vanilla TypeSc
 
 ## Quick Start
 
-Needs Node 22+ and a browser with WebGPU (current Chrome or Edge).
+Needs Node 22+ and a current browser. The viewer uses WebGPU, and falls back to WebGL 2 where WebGPU is missing; the 3D view then has no Compositing mode.
 
 ```bash
 npm install
@@ -43,7 +43,7 @@ Open `sample.raw` and `sample.json` together to try it out. To host the build in
 | Folder | Contents |
 |--------|----------|
 | `src/app/` | UI: `ViewerApp` orchestrates, feature classes add segmentation, notes and packages |
-| `src/gpu/` | WebGPU device, slice and MIP renderers, WGSL shaders |
+| `src/gpu/` | Slice and 3D renderers for WebGPU and WebGL 2, and their shaders |
 | `src/data/` | Volume containers: in memory, streamed from a local file, streamed over HTTP |
 | `src/loaders/` | One loader per file format |
 | `src/formats/` | The VXL container format and its writer |
@@ -92,7 +92,7 @@ Open `sample.raw` and `sample.json` together to try it out. To host the build in
 
 ### Technical Details
 - **Minimal runtime dependencies** — utif2 (TIFF), fflate (ZIP packaging)
-- **WebGPU-native rendering** — all slice and MIP rendering in WGSL shaders
+- **WebGPU rendering** — slices and 3D in WGSL shaders, with a simpler WebGL 2 fallback that is only downloaded when needed
 - **Storage buffers** for slice data (not textures) — supports any numeric data type
 - **Adapter-aware buffer limits** — requests maximum GPU buffer size for large volumes
 - **DPR-aware** — 2D canvases render at device pixel ratio for sharp display

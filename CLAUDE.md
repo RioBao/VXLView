@@ -1,6 +1,6 @@
 # VXL View
 
-WebGPU-based Industrial CT Viewer. Apache-2.0. The share server behind the optional Share button lives in a separate private repo.
+Industrial CT Viewer, WebGPU with a WebGL 2 fallback. Apache-2.0. The share server behind the optional Share button lives in a separate private repo.
 
 ## Quick Start
 
@@ -19,11 +19,15 @@ src/
   types.ts                          # Shared types: ViewAxis, VolumeMetadata, etc.
   styles/main.css                   # Dark theme CSS with custom properties
   gpu/
+    graphics.ts                      # createGraphics(): WebGPU, or WebGL 2 as fallback
+    SliceRenderer.ts                 # 2D slice renderer base: view state, canvas/slice geometry
+    MIPRenderer.ts                   # 3D renderer base: camera, display state, upload preparation
     WebGPUContext.ts                 # WebGPU device singleton, canvas configuration
-    SliceRenderer.ts                 # 2D slice renderer (storage buffer + window/level)
-    MIPRenderer.ts                   # 3D MIP renderer (ray marching, Euler camera)
-    shaders/slice.wgsl               # Fullscreen triangle + grayscale fragment shader
-    shaders/mip.wgsl                 # Orthographic MIP ray marching shader
+    WebGPUSliceRenderer.ts           # Slices with WebGPU (storage buffers), shaders/slice.wgsl
+    WebGPUMIPRenderer.ts             # 3D with WebGPU, all modes, shaders/mip.wgsl
+    WebGLView.ts                     # Shared WebGL plumbing: context, program, textures
+    WebGLSliceRenderer.ts            # Slices with WebGL, shaders/slice.frag (keep in step with slice.wgsl)
+    WebGLMIPRenderer.ts              # 3D with WebGL, kept simple: no compositing or lighting, shaders/mip.frag
   data/
     VolumeData.ts                    # 3D volume container, slice extraction, min/max
     StreamingVolumeData.ts           # Bricked streaming volume (local HTTP Range)
@@ -55,7 +59,7 @@ src/
 tools/
   vxl-pack.ts                        # CLI packer: RAW + metadata → .vxl (slice stacks + pyramid)
   vxl-selftest.ts                    # Writer/format self-test (npm run test:vxl)
-  bench/                             # Load-time benchmark + view regression check (headless Chrome, real GPU)
+  bench/                             # Load-time benchmark + view regression checks, incl. WebGPU vs WebGL (headless Chrome, real GPU)
 ```
 
 ## Conventions
