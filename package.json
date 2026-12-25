@@ -18,7 +18,9 @@
     "preview": "vite preview",
     "pack-vxl": "tsx tools/vxl-pack.ts",
     "bench": "node tools/bench/load-bench.mjs",
+    "test": "npm run test:vxl && npm run test:loaders",
     "test:vxl": "tsx tools/vxl-selftest.ts",
+    "test:loaders": "tsx tools/loader-selftest.ts",
     "sample": "node tools/make-sample.mjs"
   },
   "dependencies": {

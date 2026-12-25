@@ -17,7 +17,7 @@ Before opening a pull request:
 
 ```bash
 npm run build      # type check + production build
-npm run test:vxl   # VXL writer/format self-test
+npm test           # VXL format and file loader self-tests
 ```
 
 Loading speed matters here. For changes to loading or rendering, compare with

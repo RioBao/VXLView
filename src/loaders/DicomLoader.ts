@@ -1,7 +1,20 @@
 import { VolumeData } from '../data/VolumeData.js';
+import { voxelSpacing } from '../data/voxelSize.js';
 import type { FileGroup } from '../app/FilePicker.js';
 
-const LONG_LENGTH_VR = new Set(['OB', 'OW', 'OF', 'SQ', 'UT', 'UN']);
+/** Explicit VRs stored with a 32-bit length (DICOM PS3.5, section 7.1.2). */
+const LONG_LENGTH_VR = new Set(['OB', 'OD', 'OF', 'OL', 'OV', 'OW', 'SQ', 'SV', 'UC', 'UN', 'UR', 'UT', 'UV']);
+
+/** Enhanced files keep the values for all frames, and for each frame, in these sequences... */
+const SHARED_GROUPS = '5200,9229';
+const PER_FRAME_GROUPS = '5200,9230';
+/** ...as nested groups, of which these hold values the viewer uses. */
+const FRAME_GROUPS = new Set([
+    '0020,9113', // plane position
+    '0020,9116', // plane orientation
+    '0028,9110', // pixel measures
+    '0028,9145', // pixel value transformation
+]);
 
 const TAG_VR: Record<string, string> = {
     '0008,0060': 'CS', '0008,103e': 'LO', '0018,0050': 'DS',
@@ -30,6 +43,8 @@ interface SliceInfo {
     sliceThickness: number | null;
     spacingBetweenSlices: number | null;
     numberOfFrames: number;
+    /** Per-frame values of an enhanced file, in frame order; empty for other files. */
+    frames: Partial<SliceInfo>[];
     pixelData: Int16Array | Uint16Array | Uint8Array | null;
     explicitVR: boolean;
     littleEndian: boolean;
@@ -68,14 +83,22 @@ export async function loadDicom(group: FileGroup): Promise<VolumeData> {
         throw new Error(`No valid DICOM image files found${reasons ? ` (${reasons})` : ''}`);
     }
 
-    const sliceInfos = pickLargestSeries(allInfos);
+    return buildSeriesVolume(pickLargestSeries(allInfos.flatMap(splitFrames)));
+}
 
-    // Multi-frame single file
-    if (sliceInfos.length === 1 && sliceInfos[0].numberOfFrames > 1) {
-        return buildMultiFrameVolume(sliceInfos[0]);
-    }
-
-    return buildSeriesVolume(sliceInfos);
+/**
+ * One slice per frame. Enhanced files describe each frame separately; in other
+ * multi-frame files all frames share the file's values, except its position,
+ * which can't tell them apart.
+ */
+function splitFrames(info: SliceInfo): SliceInfo[] {
+    const sliceSize = info.rows * info.cols;
+    return Array.from({ length: info.numberOfFrames }, (_, i) => ({
+        ...info,
+        imagePosition: info.numberOfFrames > 1 ? null : info.imagePosition,
+        ...info.frames[i],
+        pixelData: info.pixelData!.subarray(i * sliceSize, (i + 1) * sliceSize),
+    }));
 }
 
 /**
@@ -134,45 +157,12 @@ function buildSeriesVolume(sliceInfos: SliceInfo[]): VolumeData {
         }
     }
 
-    const spacing = computeSpacing(sorted, ref);
     return new VolumeData(volumeData, {
         dimensions: [cols, rows, numSlices],
         dataType: 'float32',
-        spacing,
+        ...computeSpacing(sorted, ref),
         min, max,
-        description: ref.seriesDescription || 'DICOM Series',
-    });
-}
-
-function buildMultiFrameVolume(info: SliceInfo): VolumeData {
-    const { rows, cols, numberOfFrames } = info;
-    const sliceSize = rows * cols;
-    if (!info.pixelData || info.pixelData.length < sliceSize * numberOfFrames) {
-        throw new Error('Multi-frame pixel data length mismatch');
-    }
-
-    const volumeData = new Float32Array(sliceSize * numberOfFrames);
-    let min = Infinity;
-    let max = -Infinity;
-
-    for (let f = 0; f < numberOfFrames; f++) {
-        const offset = f * sliceSize;
-        const frameView = info.pixelData.subarray(offset, offset + sliceSize);
-        const scaled = applyRescale(frameView, info.rescaleSlope, info.rescaleIntercept);
-        volumeData.set(scaled, offset);
-        for (let i = 0; i < scaled.length; i++) {
-            if (scaled[i] < min) min = scaled[i];
-            if (scaled[i] > max) max = scaled[i];
-        }
-    }
-
-    const spacing = computeSpacing([info], info);
-    return new VolumeData(volumeData, {
-        dimensions: [cols, rows, numberOfFrames],
-        dataType: 'float32',
-        spacing,
-        min, max,
-        description: info.seriesDescription || 'DICOM Multi-frame',
+        description: ref.seriesDescription || (ref.numberOfFrames > 1 ? 'DICOM Multi-frame' : 'DICOM Series'),
     });
 }
 
@@ -217,8 +207,8 @@ function sortSlices(sliceInfos: SliceInfo[]): SliceInfo[] {
     return sliceInfos;
 }
 
-function computeSpacing(sorted: SliceInfo[], ref: SliceInfo): [number, number, number] {
-    let spacingZ = 1.0;
+function computeSpacing(sorted: SliceInfo[], ref: SliceInfo): ReturnType<typeof voxelSpacing> {
+    let spacingZ = 0; // unknown
     const positions = sorted
         .filter(s => s.imagePosition?.length === 3)
         .map(s => s.imagePosition!);
@@ -236,16 +226,12 @@ function computeSpacing(sorted: SliceInfo[], ref: SliceInfo): [number, number, n
                 const dz = positions[i][2] - positions[i - 1][2];
                 dists.push(Math.sqrt(dx * dx + dy * dy + dz * dz));
             }
-            spacingZ = average(dists) || 1.0;
+            spacingZ = average(dists);
         }
-    } else if (ref.spacingBetweenSlices) {
-        spacingZ = ref.spacingBetweenSlices;
-    } else if (ref.sliceThickness) {
-        spacingZ = ref.sliceThickness;
     }
-
-    const ps = ref.pixelSpacing || [1.0, 1.0];
-    return [ps[1] || 1.0, ps[0] || 1.0, spacingZ || 1.0];
+    // A single image has no slice distance; that must not hide its pixel size.
+    spacingZ ||= ref.spacingBetweenSlices || ref.sliceThickness || (sorted.length === 1 ? 1 : 0);
+    return voxelSpacing([ref.pixelSpacing?.[1], ref.pixelSpacing?.[0], spacingZ]);
 }
 
 function computeNormal(orient: number[]): number[] {
@@ -263,10 +249,9 @@ function dot(a: number[], b: number[]): number {
 }
 
 function averageDiffs(values: number[]): number {
-    if (values.length < 2) return 1.0;
     const diffs: number[] = [];
     for (let i = 1; i < values.length; i++) diffs.push(Math.abs(values[i] - values[i - 1]));
-    return average(diffs) || 1.0;
+    return average(diffs);
 }
 
 function average(values: number[]): number {
@@ -317,7 +302,7 @@ async function parseDicomFile(file: File, skip: (reason: string) => void): Promi
         instanceNumber: null, seriesDescription: null, seriesUID: null,
         rescaleIntercept: 0, rescaleSlope: 1,
         sliceThickness: null, spacingBetweenSlices: null,
-        numberOfFrames: 1, pixelData: null,
+        numberOfFrames: 1, frames: [], pixelData: null,
         explicitVR, littleEndian,
     };
 
@@ -338,12 +323,22 @@ async function parseDicomFile(file: File, skip: (reason: string) => void): Promi
             break;
         }
 
+        if (el.tagKey === SHARED_GROUPS) {
+            forEachItem(view, el, info, (start, end) => readFrameGroups(view, start, end, info, info));
+        } else if (el.tagKey === PER_FRAME_GROUPS) {
+            forEachItem(view, el, info, (start, end) => {
+                const frame: Partial<SliceInfo> = {};
+                readFrameGroups(view, start, end, info, frame);
+                info.frames.push(frame);
+            });
+        }
+
         if (el.length === 0xffffffff) {
             offset = skipUndefinedLength(view, el.valueOffset, info.explicitVR, info.littleEndian);
             continue;
         }
 
-        readTagValue(view, el, info);
+        readTagValue(view, el, info, info.littleEndian);
         offset = el.nextOffset;
     }
 
@@ -358,6 +353,10 @@ async function parseDicomFile(file: File, skip: (reason: string) => void): Promi
     }
 
     info.pixelData = extractPixelData(view, info.bitsAllocated, info.pixelRepresentation, pixelDataOffset, pixelDataLength);
+    // Longer is fine: values are padded to an even number of bytes.
+    if (info.pixelData.length < info.rows * info.cols * info.numberOfFrames) {
+        throw new Error('pixel data is shorter than the image');
+    }
     return info;
 }
 
@@ -488,7 +487,47 @@ function skipItemUndefinedLength(view: DataView, offset: number, explicitVR: boo
     return cursor;
 }
 
-function readTagValue(view: DataView, el: Element, info: SliceInfo): void {
+/** Read the values the viewer uses from one functional groups item into `out`. */
+function readFrameGroups(view: DataView, start: number, end: number, info: SliceInfo, out: Partial<SliceInfo>): void {
+    forEachElement(view, start, end, info, (group) => {
+        if (!FRAME_GROUPS.has(group.tagKey)) return;
+        forEachItem(view, group, info, (from, to) => {
+            forEachElement(view, from, to, info, el => readTagValue(view, el, out, info.littleEndian));
+        });
+    });
+}
+
+/** Call `visit` with each element of a sequence item. */
+function forEachElement(view: DataView, start: number, end: number, info: SliceInfo, visit: (el: Element) => void): void {
+    let offset = start;
+    while (offset < end) {
+        const el = readElement(view, offset, info.explicitVR, info.littleEndian);
+        if (!el || el.tagKey === 'fffe,e00d') return; // end of the item
+        visit(el);
+        offset = el.length === 0xffffffff
+            ? skipUndefinedLength(view, el.valueOffset, info.explicitVR, info.littleEndian)
+            : el.nextOffset;
+    }
+}
+
+/** Call `visit` with the byte range of each item in a sequence. */
+function forEachItem(view: DataView, seq: Element, info: SliceInfo, visit: (start: number, end: number) => void): void {
+    const seqEnd = seq.length === 0xffffffff ? view.byteLength : seq.nextOffset;
+    let offset = seq.valueOffset;
+    while (offset + 8 <= seqEnd) {
+        const isItem = view.getUint16(offset, info.littleEndian) === 0xfffe
+            && view.getUint16(offset + 2, info.littleEndian) === 0xe000;
+        if (!isItem) return; // end of the sequence
+        const length = view.getUint32(offset + 4, info.littleEndian);
+        const start = offset + 8;
+        offset = length === 0xffffffff
+            ? skipItemUndefinedLength(view, start, info.explicitVR, info.littleEndian)
+            : start + length;
+        visit(start, offset);
+    }
+}
+
+function readTagValue(view: DataView, el: Element, info: Partial<SliceInfo>, littleEndian: boolean): void {
     switch (el.tagKey) {
         case '0008,103e': info.seriesDescription = readString(view, el.valueOffset, el.length); break;
         case '0020,000e': info.seriesUID = readString(view, el.valueOffset, el.length) || null; break;
@@ -497,13 +536,13 @@ function readTagValue(view: DataView, el: Element, info: SliceInfo): void {
         case '0020,0013': info.instanceNumber = readIntString(view, el.valueOffset, el.length); break;
         case '0020,0032': info.imagePosition = readNumberList(view, el.valueOffset, el.length, 3); break;
         case '0020,0037': info.imageOrientation = readNumberList(view, el.valueOffset, el.length, 6); break;
-        case '0028,0002': info.samplesPerPixel = view.getUint16(el.valueOffset, info.littleEndian); break;
+        case '0028,0002': info.samplesPerPixel = view.getUint16(el.valueOffset, littleEndian); break;
         case '0028,0008': info.numberOfFrames = readIntString(view, el.valueOffset, el.length) || 1; break;
-        case '0028,0010': info.rows = view.getUint16(el.valueOffset, info.littleEndian); break;
-        case '0028,0011': info.cols = view.getUint16(el.valueOffset, info.littleEndian); break;
+        case '0028,0010': info.rows = view.getUint16(el.valueOffset, littleEndian); break;
+        case '0028,0011': info.cols = view.getUint16(el.valueOffset, littleEndian); break;
         case '0028,0030': info.pixelSpacing = readNumberList(view, el.valueOffset, el.length, 2); break;
-        case '0028,0100': info.bitsAllocated = view.getUint16(el.valueOffset, info.littleEndian); break;
-        case '0028,0103': info.pixelRepresentation = view.getUint16(el.valueOffset, info.littleEndian); break;
+        case '0028,0100': info.bitsAllocated = view.getUint16(el.valueOffset, littleEndian); break;
+        case '0028,0103': info.pixelRepresentation = view.getUint16(el.valueOffset, littleEndian); break;
         case '0028,1052': info.rescaleIntercept = readNumber(view, el.valueOffset, el.length) ?? 0; break;
         case '0028,1053': info.rescaleSlope = readNumber(view, el.valueOffset, el.length) ?? 1; break;
     }
