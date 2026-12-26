@@ -6,7 +6,11 @@
 
 Then click **Try a sample scan**, or drop your own on the page: RAW, DICOM, NIfTI, TIFF or `.vxl`. Your files stay on your computer.
 
-![CT scan of a desert iguana skull in three slice views and 3D](docs/screenshot.png)
+![One CT scan of a desert iguana at two iso values: the scaly head, and the skull inside it](docs/skin-and-skull.png)
+
+*One scan, two iso values. The sample opens with a short tour that takes you from the skin to the inside of the bone:*
+
+![The tour of the sample scan: three slice views, the skull in 3D and the notes panel](docs/screenshot.png)
 
 <sub>Sample scan: desert iguana (*Dipsosaurus dorsalis*), Dr. Jessie Maisano, [University of Texas High-Resolution X-ray CT Facility](http://digimorph.org/specimens/Dipsosaurus_dorsalis/), archive 0787, via [NiiVue](https://github.com/neurolabusc/niivue-images). [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).</sub>
 
@@ -180,6 +184,6 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md). See [CONTRIBUTI
 
 VXL View is licensed under [Apache-2.0](LICENSE). The "VXL View" name and logos are not covered: you may keep them in unmodified copies, but please use your own in a modified version you distribute.
 
-The sample scan and the screenshot of it are not under Apache-2.0 but [CC BY-NC 4.0](public/samples/LICENSE.txt), which does not allow commercial use. If you use the viewer commercially, leave `public/samples/` and the sample button out of your copy.
+The sample scan and the pictures of it in `docs/` are not under Apache-2.0 but [CC BY-NC 4.0](public/samples/LICENSE.txt), which does not allow commercial use. If you use the viewer commercially, leave `public/samples/` and the sample button out of your copy.
 
 Third-party notices are in [public/THIRD-PARTY-NOTICES.txt](public/THIRD-PARTY-NOTICES.txt).
