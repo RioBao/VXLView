@@ -77,6 +77,7 @@ Files that don't state a voxel size (most TIFFs and images) are measured in voxe
 - Four views: shaded isosurface, sum projection, MIP and MinIP. The sum projection leaves out the background and fades values below the material threshold, so it shows thickness but is not quantitative
 - One slider per view: iso value for the isosurface, which starts at the material edges found in the scan, and brightness for the others
 - Stays fluid while you turn it: moving frames are drawn as sharp as the GPU allows, and the full picture follows when you stop
+- Clipping plane that cuts the volume open at one of the slices and moves with it
 - Orthographic projection with a trackball camera (drag to rotate, Dragonfly-style controls)
 - Adjustable resolution scaling (0.25x, 0.5x, 1x)
 
@@ -154,7 +155,7 @@ Metadata file can be `.json`, `.volumeinfo`, or `.dat`. The RAW file is read in 
 
 1. One Range request for the first 1.5 MB: header, level table and the smallest level (a complete low-res volume). The first image is drawn from this.
 2. Each view requests its full-resolution slice (one request each, of exactly the slice's bytes). Slices over 4 MB are preceded by a coarser one.
-3. In the background the low-res volume is upgraded to the largest level under 3 M voxels (3D view and scroll fallback).
+3. In the background the low-res volume (3D view and scroll fallback) is upgraded to the largest level under 3 MB, then to the largest under 40 MB.
 
 Scrolling fetches one slice per position; once the user works in a view, its neighbours are prefetched.
 

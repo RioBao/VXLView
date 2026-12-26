@@ -2238,10 +2238,11 @@ export class ViewerApp {
 
         if (streaming instanceof NetworkVolumeData) {
             // A remote volume starts on the file's smallest level and swaps in a
-            // finer low-res volume shortly after: refresh 3D, histogram and fallbacks.
+            // finer low-res volumes shortly after: refresh 3D, histogram and fallbacks.
             streaming.onLowResUpgraded = () => {
                 if (this.volume !== streaming) return;
                 const lowRes = streaming.getMIPVolume();
+                if (this.levelsSource) this.levelsSource = lowRes;
                 const mip = this.mipRenderer;
                 if (mip && this.current3DResolution === 'low' && this.canUploadVolumeTo3D(lowRes)) {
                     mip.uploadVolumeAsync(lowRes).then((applied) => {

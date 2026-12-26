@@ -25,13 +25,16 @@ const MAX_CONCURRENT_PREFETCH = 3;
  */
 const COARSE_SLICE_MIN_FULL_BYTES = 4 * 1024 * 1024;
 const COARSE_SLICE_MAX_BYTES = 1024 * 1024;
-/** The in-memory preview volume (3D view, slice fallback) is upgraded to the largest level under this. */
-const PREVIEW_MAX_VOXELS = 3_000_000;
+/**
+ * The in-memory preview volume (3D view, slice fallback) is upgraded in two steps,
+ * each to the largest level under its limit: one that is there at once, then a sharp one.
+ */
+const PREVIEW_MAX_BYTES = [3e6, 40e6];
 /** Upscaled fallback slices kept for re-renders (each is a full-size Float32Array). */
 const MAX_DISPLAY_CACHE_ENTRIES = 32;
 /**
- * The low-res upgrade waits this long for the views to request their slices,
- * then runs once none of those is in flight: slices on screen get the bandwidth first.
+ * Low-res upgrades wait this long for the views to request their slices,
+ * then run once none of those is in flight: slices on screen get the bandwidth first.
  */
 const LOW_RES_UPGRADE_DELAY_MS = 400;
 const FETCH_RETRY_DELAYS_MS = [250, 1000, 3000]; // backoff for transient Range failures
@@ -122,12 +125,12 @@ export class NetworkVolumeData {
     private readonly prefetchCenter: Record<ViewAxis, number> = { xy: -1, xz: -1, yz: -1 };
 
     private upgradeTimer: ReturnType<typeof setTimeout> | null = null;
-    private upgradeStarted = false;
+    private upgrading = false;
     private readonly globalAbort = new AbortController();
     private disposed = false;
 
     /**
-     * @param lowRes       the level at `lowResLevel`, as a float32 volume
+     * @param lowRes       the level at `lowResLevel`
      * @param lowResLevel  index into container.levels
      */
     constructor(container: VxlContainer, baseUrl: string, lowRes: VolumeData, lowResLevel: number) {
@@ -449,35 +452,36 @@ export class NetworkVolumeData {
 
     // ---- Low-res volume ------------------------------------------------------
 
-    /** Fetch a whole level (its xy stack) as a float32 volume. */
+    /** Fetch a whole level (its xy stack). */
     private async fetchLevelVolume(level: number): Promise<VolumeData> {
         const entry = this.container.levels[level];
         const buffer = await this.fetchRange(entry.offsets.xy, stackBytes(entry.dims, this.bpv));
         return NetworkVolumeData.buildLevelVolume(this.container, level, buffer);
     }
 
-    /** Start the low-res upgrade once, when no slice the user is looking at is still downloading. */
+    /** Start the next low-res upgrade when no slice the user is looking at is still downloading. */
     private maybeUpgradeLowRes(): void {
-        if (this.upgradeStarted || this.upgradeTimer !== null || this.disposed) return;
+        if (this.upgrading || this.upgradeTimer !== null || this.disposed) return;
         for (const fetch of this.inFlight.values()) {
             if (!fetch.prefetch) return;
         }
-        this.upgradeStarted = true;
-        void this.upgradeLowRes();
+        const target = this.nextLowResLevel();
+        if (target === null) return;
+        this.upgrading = true;
+        void this.upgradeLowRes(target);
     }
 
-    /**
-     * Replace the starting low-res volume (the file's smallest level) with the
-     * largest level that is still cheap to hold and upload to the GPU.
-     */
-    private async upgradeLowRes(): Promise<void> {
-        let target = this.lowResLevel;
-        for (let level = this.lowResLevel + 1; level < this.fullLevel; level++) {
-            const [nx, ny, nz] = this.container.levels[level].dims;
-            if (nx * ny * nz > PREVIEW_MAX_VOXELS) break;
-            target = level;
+    /** The level to replace the low-res volume with, or null if it is as fine as it gets. */
+    private nextLowResLevel(): number | null {
+        for (const maxBytes of PREVIEW_MAX_BYTES) {
+            for (let level = this.fullLevel - 1; level > this.lowResLevel; level--) {
+                if (stackBytes(this.container.levels[level].dims, this.bpv) <= maxBytes) return level;
+            }
         }
-        if (target === this.lowResLevel) return;
+        return null;
+    }
+
+    private async upgradeLowRes(target: number): Promise<void> {
         try {
             const volume = await this.fetchLevelVolume(target);
             if (this.disposed) return;
@@ -486,6 +490,8 @@ export class NetworkVolumeData {
             this.displayCache.clear();
             this.dataGeneration++;
             this.onLowResUpgraded?.();
+            this.upgrading = false;
+            this.maybeUpgradeLowRes();
         } catch (e) {
             if (!this.disposed) console.warn('NetworkVolumeData: low-res upgrade failed (keeping the smaller preview):', e);
         }
@@ -580,16 +586,16 @@ export class NetworkVolumeData {
         return resp.arrayBuffer();
     }
 
-    /** Build a float32 VolumeData from one level's xy stack (also used by VxlLoader). */
+    /** Build a VolumeData from one level's xy stack (also used by VxlLoader). */
     static buildLevelVolume(container: VxlContainer, level: number, xyStack: ArrayBuffer): VolumeData {
         const dims = container.levels[level].dims;
         const count = dims[0] * dims[1] * dims[2];
         const dataType = vxlDtypeToVoxelDataType(container.dtype);
         const native = viewVoxels(xyStack, dataType).subarray(0, count);
         const scale = container.dims.map((n, i) => n / dims[i]);
-        return new VolumeData(native instanceof Float32Array ? native : new Float32Array(native), {
+        return new VolumeData(native, {
             dimensions: dims,
-            dataType: 'float32',
+            dataType,
             // Same physical extent as the full volume.
             spacing: [container.spacing[0] * scale[0], container.spacing[1] * scale[1], container.spacing[2] * scale[2]],
             min: container.valueMin,
