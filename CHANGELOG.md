@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Low and Mid 3D resolution keep thin wires, inclusions and small pores visible: maximum and minimum projections now use the brightest and darkest voxel of each block instead of the average. Features look up to one block thicker than they are.
+- Fixed "Graphics device lost" in browsers without WebGPU, at some 3D view angles
 - Outdated stored copies of large files are removed automatically
 
 ## 1.0.0

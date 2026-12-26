@@ -62,7 +62,11 @@ void main() {
     vec4 overlay = vec4(0.0);
 
     float t = near + hash(pixel + vec2(frame * 0.7919, 0.0)) * stepSize;
-    while (t <= far) {
+    // Counted, because where a ray clips a corner the step is too small to change t:
+    // "while (t <= far)" never ended there and the browser dropped the GPU. The
+    // separate break matters: "i <= numSteps && t <= far" crashes an Intel driver.
+    for (int i = 0; i <= numSteps; i++) {
+        if (t > far) break;
         vec3 voxPos = clamp((origin + dir * t) * toVoxel + dims * 0.5, vec3(0.0), dims - 0.001);
         if (texelFetch(bricks, ivec3(voxPos) / 8, 0).g < window.x) {
             t += max(brickSize, stepSize); // nothing visible in this brick
