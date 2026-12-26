@@ -12,6 +12,8 @@ export interface NotesFeatureHost {
     getSliceRenderer(axis: ViewAxis): SliceRenderer | null;
     getSliceCanvas(axis: ViewAxis): HTMLCanvasElement | null;
     getSliceIndex(axis: ViewAxis): number;
+    /** Offset from the centre of the 3D view as a share of its side, for a point given as 0 to 1 per axis. */
+    projectTo3DView(point: [number, number, number]): [number, number] | null;
     captureViewSnapshot(): ViewSnapshot;
     applyViewSnapshot(state: ViewSnapshot, options?: { animate?: boolean; durationMs?: number; restoreLayout?: boolean }): void;
     getRoiEntries(): ROIEntry[];
@@ -62,6 +64,8 @@ export class NotesFeature {
     private importBtn: HTMLElement | null;
     private importInput: HTMLInputElement | null;
     private markerCanvases: Record<ViewAxis, HTMLCanvasElement | null>;
+    private markerCanvas3D = document.getElementById('noteMark3D') as HTMLCanvasElement | null;
+    private markers3DDrawn = false;
     /** Whether each marker overlay canvas currently has anything drawn on it. */
     private markersDrawn: Record<ViewAxis, boolean> = { xy: false, xz: false, yz: false };
 
@@ -101,6 +105,7 @@ export class NotesFeature {
                 this.clearAllMarkers();
                 return;
             }
+            this.drawMarkers3D();
             this.host.scheduleSliceRender();
         });
         this.saveBtn?.addEventListener('click', () => this.saveNote());
@@ -305,7 +310,10 @@ export class NotesFeature {
         const hasVolume = !!this.host.getVolume();
 
         if (this.notesCount) {
-            this.notesCount.textContent = `${notes.length} note${notes.length === 1 ? '' : 's'}`;
+            const active = notes.findIndex((note) => note.id === this.store.activeNoteId);
+            this.notesCount.textContent = active >= 0
+                ? `${active + 1} of ${notes.length}`
+                : `${notes.length} note${notes.length === 1 ? '' : 's'}`;
         }
         if (this.addBtn) {
             this.addBtn.disabled = !hasVolume;
@@ -331,6 +339,7 @@ export class NotesFeature {
 
         this.updateNavButtons(notes);
         this.updateActiveDetail();
+        this.drawMarkers3D();
         this.scrollActiveNoteIntoView();
     }
 
@@ -374,8 +383,7 @@ export class NotesFeature {
         if (!this.nextBtn) return;
         if (this.hasShownInitialNavigationCue) return;
         const notes = this.store.getAll();
-        if (notes.length === 0 || this.store.activeNoteId) return;
-        if (this.nextBtn.disabled) return;
+        if (notes.length === 0 || this.nextBtn.disabled) return;
 
         this.stopInitialNavigationCue();
         this.hasShownInitialNavigationCue = true;
@@ -562,6 +570,43 @@ export class NotesFeature {
         this.host.scheduleSliceRender();
     }
 
+    /** Draw the note markers over the 3D view; they show through the volume. */
+    drawMarkers3D(): void {
+        const canvas = this.markerCanvas3D;
+        const volume = this.host.getVolume();
+        const notes = this.markersVisible && volume ? this.store.getAll() : [];
+        if (!canvas || (notes.length === 0 && !this.markers3DDrawn)) return;
+
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.round(canvas.clientWidth * dpr);
+        canvas.height = Math.round(canvas.clientHeight * dpr);
+        const ctx = canvas.getContext('2d');
+        this.markers3DDrawn = notes.length > 0;
+        if (!ctx || !volume) return;
+        const side = Math.min(canvas.width, canvas.height);
+        for (const note of notes) {
+            const point = note.anchor.voxel.map((v, i) => (v + 0.5) / volume.dimensions[i]) as [number, number, number];
+            const offset = this.host.projectTo3DView(point);
+            if (offset) this.drawMarker(ctx, note, canvas.width / 2 + offset[0] * side, canvas.height / 2 + offset[1] * side, dpr);
+        }
+    }
+
+    private drawMarker(ctx: CanvasRenderingContext2D, note: InspectionNote, cx: number, cy: number, dpr: number): void {
+        const isActive = this.store.activeNoteId === note.id;
+        const r = (isActive ? 8 : 6) * dpr;
+        ctx.strokeStyle = isActive ? '#ff8c00' : '#00d4ff';
+        ctx.fillStyle = isActive ? 'rgba(255,140,0,0.25)' : 'rgba(0,212,255,0.18)';
+        ctx.lineWidth = (isActive ? 2.5 : 2) * dpr;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - r);
+        ctx.lineTo(cx + r, cy);
+        ctx.lineTo(cx, cy + r);
+        ctx.lineTo(cx - r, cy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+    }
+
     /** Draw note markers on the 2D canvas overlay for a specific axis/slice */
     drawMarkersForAxis(axis: ViewAxis, sliceIndex: number): void {
         const canvas = this.markerCanvases[axis];
@@ -616,23 +661,7 @@ export class NotesFeature {
             if (!matchesSlice) continue;
 
             const [cx, cy] = renderer.sliceToCanvas(sliceX + 0.5, sliceY + 0.5);
-            const isActive = this.store.activeNoteId === note.id;
-            const r = (isActive ? 8 : 6) * dpr;
-
-            ctx.save();
-            ctx.strokeStyle = isActive ? '#ff8c00' : '#00d4ff';
-            ctx.fillStyle = isActive ? 'rgba(255,140,0,0.25)' : 'rgba(0,212,255,0.18)';
-            ctx.lineWidth = (isActive ? 2.5 : 2) * dpr;
-
-            ctx.beginPath();
-            ctx.moveTo(cx, cy - r);
-            ctx.lineTo(cx + r, cy);
-            ctx.lineTo(cx, cy + r);
-            ctx.lineTo(cx - r, cy);
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
-            ctx.restore();
+            this.drawMarker(ctx, note, cx, cy, dpr);
         }
     }
 
@@ -784,6 +813,14 @@ export class NotesFeature {
         this.host.scheduleSliceRender();
     }
 
+    /** Load notes to be read in order, and show the first one. */
+    startTour(notes: InspectionNote[]): void {
+        this.importNotesFromManifest(notes);
+        this.openPanel();
+        this.navigateNotes(1);
+        this.startInitialNavigationCue();
+    }
+
     /** Called when loading a new volume — clears all notes state */
     resetRuntimeState(): void {
         if (this.initialReviewRevealTimer !== null) {
@@ -811,6 +848,9 @@ export class NotesFeature {
     }
 
     private clearAllMarkers(): void {
+        const canvas3D = this.markerCanvas3D;
+        if (canvas3D && this.markers3DDrawn) canvas3D.getContext('2d')?.clearRect(0, 0, canvas3D.width, canvas3D.height);
+        this.markers3DDrawn = false;
         for (const axis of AXES) {
             const canvas = this.markerCanvases[axis];
             if (canvas && this.markersDrawn[axis]) {

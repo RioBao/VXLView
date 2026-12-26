@@ -7,6 +7,10 @@ NIfTI version distributed by Chris Rorden with MRIcroGL and NiiVue:
 https://github.com/neurolabusc/niivue-images
 The file is unmodified apart from its name.
 
+desert-iguana-tour.json
+
+Notes about that scan, written for VXL View. Same license as the scan.
+
 License: Creative Commons Attribution-NonCommercial 4.0 International
 https://creativecommons.org/licenses/by-nc/4.0/
 

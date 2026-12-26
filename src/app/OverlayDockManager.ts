@@ -20,14 +20,10 @@ export interface OverlayDockEntry {
 export class OverlayDockManager {
     private readonly handles = new Map<OverlayDockId, DraggableOverlayControllerHandle>();
 
-    constructor(
-        private readonly container: HTMLElement,
-        private readonly signal: AbortSignal,
-    ) {}
+    constructor(private readonly signal: AbortSignal) {}
 
     register(entry: OverlayDockEntry): void {
         const handle = createDraggableOverlayController(
-            this.container,
             entry.config,
             { clampOnInit: entry.clampOnInit ?? false },
             this.signal,

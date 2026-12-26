@@ -50,6 +50,8 @@ export abstract class MIPRenderer {
     /** What is on the GPU; null without a volume or while an upload is running. */
     protected uploaded: { volume: VolumeData; voxels: VoxelTypedArray } | null = null;
     private uploadSeq = 0;
+    /** Called after a changed view was drawn, to update what lies on top of it. */
+    onDraw: (() => void) | null = null;
 
     // Frame scheduling
     /** Set when textures changed, so the next render() draws even if no setting did. */
@@ -169,6 +171,7 @@ export abstract class MIPRenderer {
         this.drawing = true;
         const start = performance.now();
         this.drawFrame(this.uniforms);
+        if (changed) this.onDraw?.();
         const finish = (): void => {
             this.drawing = false;
             // Tiny frames only measure the overhead.
@@ -295,6 +298,21 @@ export abstract class MIPRenderer {
 
             worker.postMessage({ type: 'prep', rawData, dataType, dims }, [rawData]);
         });
+    }
+
+    /**
+     * Where a point of the volume (0 to 1 along each axis) is on screen: offset from
+     * the centre of the view, right and down, as a share of its side.
+     */
+    project(point: [number, number, number]): [number, number] {
+        const size = [this.dimX * this.spacingX, this.dimY * this.spacingY, this.dimZ * this.spacingZ];
+        const largest = Math.max(...size);
+        const along = (axis: number[]): number =>
+            axis.reduce((sum, a, i) => sum + a * (point[i] - 0.5) * size[i] / largest, 0);
+        return [
+            (along(this.orientation.right) - this.panX) * this.distance,
+            (along(this.orientation.up) - this.panY) * this.distance,
+        ];
     }
 
     getVolumeDimensions(): [number, number, number] | null {

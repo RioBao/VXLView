@@ -79,7 +79,7 @@ Files that don't state a voxel size (most TIFFs and images) are measured in voxe
 ### Measuring, Segmentation and Notes
 - Ruler in mm, or in voxels when the file has no voxel size
 - Regions painted with a brush, or selected by threshold or region growing, with voxel count, volume, mean and standard deviation
-- Notes pinned to a voxel, each with the view it was written in
+- Notes pinned to a voxel, marked in the slices and in 3D, each with the view it was written in. **Previous** and **Next** step through them like a tour.
 
 ### Interaction
 | Action | Binding |

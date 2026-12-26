@@ -6,6 +6,9 @@
 - One menu chooses the 3D view: Isosurface, Sum projection, MIP or MinIP. Quality, Mode, Gamma, Transfer Function and Lighting are gone. The Compositing mode, which could hang the GPU, is replaced by Isosurface; saved views that used it open as Isosurface.
 - The 3D view stays fluid on slow computers: it draws fewer pixels while moving and sharpens when it rests
 - Sum projection replaces Average: it adds up the grey values above background along each ray, so thickness counts, and sets its own exposure. Values below the material threshold are faded down to suppress noise, so it is not quantitative.
+- The sample scan opens with a short tour: five notes that glide from the skin to the inside of the bone
+- Notes are marked in the 3D view as well as in the slices, and remember how far the 3D view was moved sideways
+- Fixed the notes panel running off the bottom of the window
 - Low and Mid 3D resolution keep thin wires, inclusions and small pores visible: maximum and minimum projections now use the brightest and darkest voxel of each block instead of the average. Features look up to one block thicker than they are.
 - Fixed "Graphics device lost" in browsers without WebGPU, at some 3D view angles
 - Outdated stored copies of large files are removed automatically

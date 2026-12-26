@@ -25,7 +25,7 @@ import { SegmentationFeature } from './SegmentationFeature.js';
 import { NotesFeature } from './NotesFeature.js';
 import { PackageFeature } from './PackageFeature.js';
 import { ViewSnapshotTransition, lerpNumber, shortestAngleDeltaRad } from './ViewSnapshotTransition.js';
-import type { ViewSnapshot } from '../inspection/InspectionTypes.js';
+import type { InspectionNote, ViewSnapshot } from '../inspection/InspectionTypes.js';
 import { loadVolume } from '../loaders/VolumeLoader.js';
 import { loadVxlFromUrl } from '../loaders/VxlLoader.js';
 import { VolumeData } from '../data/VolumeData.js';
@@ -203,6 +203,8 @@ function getNormalizedTravel(from: number, to: number, size: number): number {
 
 /** Credit and license are in public/samples/LICENSE.txt. */
 const SAMPLE_SCAN = 'samples/desert-iguana.nii.gz';
+/** A tour of the sample, in the format of Export Notes. */
+const SAMPLE_TOUR = 'samples/desert-iguana-tour.json';
 
 function formatRulerDistance(dist: number, unit: string): string {
     if (dist >= 100) return `${Math.round(dist)} ${unit}`;
@@ -546,6 +548,7 @@ export class ViewerApp {
             getSliceRenderer: (axis) => this.sliceRenderers[axis],
             getSliceCanvas: (axis) => this.sliceCanvases[axis],
             getSliceIndex: (axis) => this.uiState.state.slices[axis],
+            projectTo3DView: (point) => this.mipRenderer?.project(point) ?? null,
             captureViewSnapshot: () => this.captureViewSnapshot(),
             applyViewSnapshot: (state, options) => {
                 // Note navigation is explicit user interaction — unlock all phases for all axes
@@ -731,6 +734,7 @@ export class ViewerApp {
                 this.sliceRenderers[axis] = graphics.createSliceRenderer(this.sliceCanvases[axis]!);
             }
             this.mipRenderer = graphics.createMIPRenderer(this.canvas3D);
+            this.mipRenderer.onDraw = () => this.notesFeature?.drawMarkers3D();
             this.uiState.update({ gpuAvailable: true });
 
             this.ct3DView.style.display = 'grid';
@@ -2008,6 +2012,9 @@ export class ViewerApp {
         this.uiState.setLoading(true);
         this.loadingOverlay.showLoading('Downloading sample scan...');
         const loadGeneration = this.volumeLoadGeneration;
+        const tour = fetch(`${import.meta.env.BASE_URL}${SAMPLE_TOUR}`)
+            .then(response => response.json() as Promise<{ notes: InspectionNote[] }>)
+            .catch((err) => { console.warn('The tour of the sample could not be loaded:', err); return null; });
         let file: File;
         try {
             const response = await fetch(`${import.meta.env.BASE_URL}${SAMPLE_SCAN}`);
@@ -2021,7 +2028,15 @@ export class ViewerApp {
         }
         // Another file was opened during the download.
         if (loadGeneration !== this.volumeLoadGeneration) return;
+        const previous = this.volume;
         await this.handleFiles(groupFiles([file]));
+        const sample = this.volume;
+        const loadedTour = await tour;
+        // The scan may have failed to open, or another one was opened since.
+        if (!loadedTour || !sample || sample === previous || this.volume !== sample) return;
+        this.setAppMode(AppMode.Notes);
+        this.getNotesFeature().startTour(loadedTour.notes);
+        this.markWorkSaved();
     }
 
     private async handleFiles({ groups, warnings }: GroupResult): Promise<void> {
@@ -2484,6 +2499,7 @@ export class ViewerApp {
                 elevation: mip?.elevation ?? 20 * DEG,
                 roll: mip?.roll ?? 0,
                 distance: mip?.distance ?? 0.75,
+                pan: { x: mip?.panX ?? 0, y: mip?.panY ?? 0 },
                 gamma: mip?.getGamma() ?? 1.0,
                 renderMode: mip?.getRenderMode() ?? 0,
                 surfaceLevel: this.levelsSource ? undefined : mip?.surfaceLevel,
@@ -2569,6 +2585,10 @@ export class ViewerApp {
         if (this.mipRenderer) {
             this.mipRenderer.setTurntable(state.mip.azimuth, state.mip.elevation, state.mip.roll);
             this.mipRenderer.distance = state.mip.distance;
+            if (state.mip.pan) {
+                this.mipRenderer.panX = state.mip.pan.x;
+                this.mipRenderer.panY = state.mip.pan.y;
+            }
             this.mipRenderer.gamma = state.mip.gamma;
             this.apply3DView(state.mip.renderMode, state.mip.surfaceLevel);
         }
@@ -2619,7 +2639,14 @@ export class ViewerApp {
         const elevationDelta = shortestAngleDeltaRad(start.mip.elevation, state.mip.elevation);
         const startRoll = start.mip.roll ?? 0;
         const rollDelta = state.mip.roll === undefined ? 0 : shortestAngleDeltaRad(startRoll, state.mip.roll);
-        const durationMs = this.getViewSnapshotDurationMs(baseDurationMs, start, targetSlices, targetCrosshair, dims);
+        const durationMs = this.getViewSnapshotDurationMs(baseDurationMs, start, targetSlices, targetCrosshair, dims)
+            // Leave time to follow a large turn in 3D.
+            + baseDurationMs * Math.max(Math.abs(azimuthDelta), Math.abs(elevationDelta), Math.abs(rollDelta));
+        const startPan = start.mip.pan ?? { x: 0, y: 0 };
+        const targetPan = state.mip.pan ?? startPan;
+        // Between two isosurfaces the iso value glides too.
+        const startLevel = start.mip.renderMode === state.mip.renderMode ? start.mip.surfaceLevel : undefined;
+        const targetLevel = state.mip.surfaceLevel;
 
         this.apply3DView(state.mip.renderMode, state.mip.surfaceLevel);
 
@@ -2665,6 +2692,11 @@ export class ViewerApp {
                       startRoll + rollDelta * eased,
                   );
                   this.mipRenderer.distance = lerpNumber(start.mip.distance, state.mip.distance, eased);
+                this.mipRenderer.panX = lerpNumber(startPan.x, targetPan.x, eased);
+                this.mipRenderer.panY = lerpNumber(startPan.y, targetPan.y, eased);
+                if (startLevel !== undefined && targetLevel !== undefined) {
+                    this.mipRenderer.surfaceLevel = lerpNumber(startLevel, targetLevel, eased);
+                }
                 this.mipRenderer.gamma = lerpNumber(start.mip.gamma, state.mip.gamma, eased);
             }
 
@@ -3390,7 +3422,7 @@ export class ViewerApp {
 
         this.bindTopOverlayBehavior();
         this.bind3DOverlayBehavior();
-        this.overlayDock = new OverlayDockManager(this.dropZoneEl, this.globalAbort.signal);
+        this.overlayDock = new OverlayDockManager(this.globalAbort.signal);
         this.overlayDock.register({
             id: 'toolDock',
             clampOnInit: true,
@@ -4089,6 +4121,7 @@ export class ViewerApp {
                 }
             }
             this.renderAll();
+            this.notesFeature?.drawMarkers3D();
         });
 
         for (const container of containers) {

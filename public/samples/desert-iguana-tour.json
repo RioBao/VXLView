@@ -1,0 +1,320 @@
+{
+  "format": "viewer-inspection-package-v1",
+  "packageVersion": 1,
+  "createdAt": "2026-12-26T12:00:00.000Z",
+  "volumeInfo": {
+    "dimensions": [
+      380,
+      535,
+      308
+    ],
+    "spacing": [
+      0.0468,
+      0.0468,
+      0.0468
+    ],
+    "dataType": "uint8"
+  },
+  "notes": [
+    {
+      "id": "sample-1",
+      "title": "A desert iguana",
+      "body": "Scales, nostril and closed eyelids, all from one CT scan. The 3D view shows an isosurface at the grey value of soft tissue.\n\nUse the arrows at the top of this panel to walk through the scan.",
+      "createdAt": "2026-12-26T12:00:00.000Z",
+      "anchor": {
+        "type": "voxel",
+        "voxel": [
+          301,
+          205,
+          116
+        ]
+      },
+      "viewState": {
+        "slices": {
+          "xy": 116,
+          "xz": 205,
+          "yz": 301
+        },
+        "crosshairPos": {
+          "x": 301,
+          "y": 205,
+          "z": 116
+        },
+        "crosshairsEnabled": false,
+        "zoom": 1,
+        "pan": {
+          "xy": {
+            "x": 0,
+            "y": 0
+          },
+          "xz": {
+            "x": 0,
+            "y": 0
+          },
+          "yz": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        "viewRotationQuarter": 0,
+        "windowMin": 0,
+        "windowMax": 255,
+        "maximizedView": null,
+        "mip": {
+          "azimuth": -0.6981,
+          "elevation": -0.3491,
+          "roll": 0,
+          "distance": 0.85,
+          "pan": {
+            "x": 0.1529,
+            "y": 0
+          },
+          "gamma": 1,
+          "renderMode": 3,
+          "surfaceLevel": 45
+        }
+      },
+      "roiIds": []
+    },
+    {
+      "id": "sample-2",
+      "title": "Under the skin",
+      "body": "Same scan, same view, higher iso value: only bone is dense enough to remain. Look into the eye socket: the ring of thin bony plates helped the eyeball keep its shape.",
+      "createdAt": "2026-12-26T12:00:00.000Z",
+      "anchor": {
+        "type": "voxel",
+        "voxel": [
+          272,
+          181,
+          82
+        ]
+      },
+      "viewState": {
+        "slices": {
+          "xy": 82,
+          "xz": 181,
+          "yz": 272
+        },
+        "crosshairPos": {
+          "x": 272,
+          "y": 181,
+          "z": 82
+        },
+        "crosshairsEnabled": false,
+        "zoom": 2,
+        "pan": {
+          "xy": {
+            "x": -82.5,
+            "y": 86
+          },
+          "xz": {
+            "x": -82.5,
+            "y": 71.5
+          },
+          "yz": {
+            "x": 86,
+            "y": 71.5
+          }
+        },
+        "viewRotationQuarter": 0,
+        "windowMin": 0,
+        "windowMax": 255,
+        "maximizedView": null,
+        "mip": {
+          "azimuth": -0.6981,
+          "elevation": -0.3491,
+          "roll": 0,
+          "distance": 0.85,
+          "pan": {
+            "x": 0.1529,
+            "y": 0
+          },
+          "gamma": 1,
+          "renderMode": 3,
+          "surfaceLevel": 92
+        }
+      },
+      "roiIds": []
+    },
+    {
+      "id": "sample-3",
+      "title": "Teeth of a plant eater",
+      "body": "Iguanas have flared teeth with several small points on each crown, which suits a diet of mostly plants. These teeth sit only about half a millimetre apart.",
+      "createdAt": "2026-12-26T12:00:00.000Z",
+      "anchor": {
+        "type": "voxel",
+        "voxel": [
+          245,
+          63,
+          212
+        ]
+      },
+      "viewState": {
+        "slices": {
+          "xy": 212,
+          "xz": 63,
+          "yz": 245
+        },
+        "crosshairPos": {
+          "x": 245,
+          "y": 63,
+          "z": 212
+        },
+        "crosshairsEnabled": false,
+        "zoom": 2.5,
+        "pan": {
+          "xy": {
+            "x": -55.5,
+            "y": 204
+          },
+          "xz": {
+            "x": -55.5,
+            "y": -58.5
+          },
+          "yz": {
+            "x": 204,
+            "y": -58.5
+          }
+        },
+        "viewRotationQuarter": 0,
+        "windowMin": 0,
+        "windowMax": 255,
+        "maximizedView": null,
+        "mip": {
+          "azimuth": -0.3491,
+          "elevation": 0,
+          "roll": 0,
+          "distance": 2.4,
+          "pan": {
+            "x": -0.2476,
+            "y": 0.0963
+          },
+          "gamma": 1,
+          "renderMode": 3,
+          "surfaceLevel": 92
+        }
+      },
+      "roiIds": []
+    },
+    {
+      "id": "sample-4",
+      "title": "The third eye",
+      "body": "This small hole on the midline of the skull roof is the parietal foramen. In many lizards a light-sensing organ sits here, the parietal or \"third\" eye. It detects light but does not form a picture.",
+      "createdAt": "2026-12-26T12:00:00.000Z",
+      "anchor": {
+        "type": "voxel",
+        "voxel": [
+          190,
+          269,
+          33
+        ]
+      },
+      "viewState": {
+        "slices": {
+          "xy": 33,
+          "xz": 269,
+          "yz": 190
+        },
+        "crosshairPos": {
+          "x": 190,
+          "y": 269,
+          "z": 33
+        },
+        "crosshairsEnabled": false,
+        "zoom": 2.5,
+        "pan": {
+          "xy": {
+            "x": -0.5,
+            "y": -2
+          },
+          "xz": {
+            "x": -0.5,
+            "y": 120.5
+          },
+          "yz": {
+            "x": -2,
+            "y": 120.5
+          }
+        },
+        "viewRotationQuarter": 0,
+        "windowMin": 0,
+        "windowMax": 255,
+        "maximizedView": null,
+        "mip": {
+          "azimuth": 1.5708,
+          "elevation": -1.2217,
+          "roll": 0,
+          "distance": 1.15,
+          "pan": {
+            "x": 0.1121,
+            "y": -0.0735
+          },
+          "gamma": 1,
+          "renderMode": 3,
+          "surfaceLevel": 92
+        }
+      },
+      "roiIds": []
+    },
+    {
+      "id": "sample-5",
+      "title": "Inside the bone",
+      "body": "Where the skull meets the neck, the bone is a honeycomb of fine struts. The isosurface hides it, the slices show it.\n\nNow it is your turn: scroll through the slices, turn the skull, or lower the iso value to bring the skin back.",
+      "createdAt": "2026-12-26T12:00:00.000Z",
+      "anchor": {
+        "type": "voxel",
+        "voxel": [
+          190,
+          440,
+          142
+        ]
+      },
+      "viewState": {
+        "slices": {
+          "xy": 142,
+          "xz": 440,
+          "yz": 190
+        },
+        "crosshairPos": {
+          "x": 190,
+          "y": 440,
+          "z": 142
+        },
+        "crosshairsEnabled": false,
+        "zoom": 3.5,
+        "pan": {
+          "xy": {
+            "x": -0.5,
+            "y": -173
+          },
+          "xz": {
+            "x": -0.5,
+            "y": 11.5
+          },
+          "yz": {
+            "x": -173,
+            "y": 11.5
+          }
+        },
+        "viewRotationQuarter": 0,
+        "windowMin": 0,
+        "windowMax": 255,
+        "maximizedView": null,
+        "mip": {
+          "azimuth": 2.4435,
+          "elevation": -0.1745,
+          "roll": 0,
+          "distance": 0.75,
+          "pan": {
+            "x": 0.1733,
+            "y": 0
+          },
+          "gamma": 1,
+          "renderMode": 3,
+          "surfaceLevel": 92
+        }
+      },
+      "roiIds": []
+    }
+  ]
+}

@@ -19,6 +19,8 @@ export interface ViewSnapshot {
         /** Absent in views saved before the trackball camera. */
         roll?: number;
         distance: number;
+        /** Absent in views saved before it was kept. */
+        pan?: { x: number; y: number };
         gamma: number;
         /** One of RENDER_MODE. */
         renderMode: number;

@@ -1499,7 +1499,7 @@ button.active {
     line-height: 1.58;
     white-space: pre-wrap;
     word-break: break-word;
-    max-height: 110px;
+    max-height: 190px;
     overflow-y: auto;
 }
 

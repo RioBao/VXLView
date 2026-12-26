@@ -37,14 +37,15 @@ function readStoredOverlayPosition(storageKeyPrefix: string): { left: number; to
 }
 
 export function createDraggableOverlayController(
-    container: HTMLElement,
     config: DraggableOverlayConfig,
     options: BindDraggableOverlayOptions = {},
     signal?: AbortSignal,
 ): DraggableOverlayControllerHandle | null {
     const panel = config.panel;
     const grip = config.grip;
-    if (!panel || !grip) return null;
+    // Panels are positioned in their parent.
+    const container = panel?.parentElement;
+    if (!panel || !grip || !container) return null;
 
     const persistPosition = (): void => {
         try {
@@ -63,9 +64,9 @@ export function createDraggableOverlayController(
 
     const setPosition = (left: number, top: number, persist = true): void => {
         const containerRect = container.getBoundingClientRect();
-        const panelRect = panel.getBoundingClientRect();
-        const panelWidth = panelRect.width || panel.offsetWidth || config.fallbackWidth;
-        const panelHeight = panelRect.height || panel.offsetHeight || config.fallbackHeight;
+        // Layout sizes, so the open/close transform animation doesn't skew them.
+        const panelWidth = panel.offsetWidth || config.fallbackWidth;
+        const panelHeight = panel.offsetHeight || config.fallbackHeight;
         const maxLeft = Math.max(config.minLeft, containerRect.width - panelWidth - 8);
         const maxTop = Math.max(config.minTop, containerRect.height - panelHeight - 8);
 
@@ -108,6 +109,13 @@ export function createDraggableOverlayController(
     } else if (options.clampOnInit) {
         clampPosition();
     }
+
+    // A panel whose content grew past the bottom moves up. offsetHeight is 0 while hidden.
+    const growth = new ResizeObserver(() => {
+        if (panel.offsetTop + panel.offsetHeight > container.clientHeight - 8) clampPosition();
+    });
+    growth.observe(panel);
+    signal?.addEventListener('abort', () => growth.disconnect(), { once: true });
 
     let dragging = false;
     let startX = 0;
