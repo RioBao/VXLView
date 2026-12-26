@@ -15,5 +15,26 @@ License: Creative Commons Attribution-NonCommercial 4.0 International
 https://creativecommons.org/licenses/by-nc/4.0/
 
 This scan is not covered by the Apache-2.0 license of VXL View. If you use
-VXL View commercially, leave this folder and the sample button out of your
+VXL View commercially, leave desert-iguana* and the sample button out of your
 copy.
+
+
+battery-18650.vxl (streamed, not part of this folder)
+
+Laboratory X-ray micro-CT of an 18650 Li-ion cell from the Battery Imaging
+Library: A. Vamvakeros, K. Rankin, F. Alvarez Borges et al., acquired at the
+MuVIS X-ray Imaging Centre, University of Southampton.
+https://doi.org/10.5281/zenodo.17013913
+Paper: R. Docherty et al., "Battery Imaging Library: Multi-length scale and
+multi-modal synchrotron and laboratory battery imaging data for all", 2025.
+
+Changes: converted from 32-bit to 8-bit (-0.3 to 2.0 became 0 to 255) and
+stored as .vxl. The voxel size of 0.027 mm is not in the source record; it
+follows from the standard size of an 18650 cell, 18 x 65 mm.
+
+License: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+battery-18650-tour.json
+
+Notes about that scan, written for VXL View. Same license as that scan.

@@ -91,13 +91,18 @@ body {
 
 .placeholder-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 10px;
     margin: 1rem 0;
 }
 
 .placeholder-actions button {
-    flex: 1 0 34px;
+    flex: 1 0 40%;
     height: 34px;
+}
+
+#batterySampleBtn:not([hidden]) {
+    flex-basis: 100%;
 }
 
 @media (max-width: 600px) {
@@ -109,8 +114,8 @@ body {
         padding: 1rem;
     }
 
-    .placeholder-actions {
-        flex-direction: column;
+    .placeholder-actions button {
+        flex-basis: 100%;
     }
 }
 

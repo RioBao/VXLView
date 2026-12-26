@@ -1,0 +1,385 @@
+{
+  "format": "viewer-inspection-package-v1",
+  "packageVersion": 1,
+  "createdAt": "2026-12-26T12:00:00.000Z",
+  "volumeInfo": {
+    "dimensions": [
+      800,
+      800,
+      2668
+    ],
+    "spacing": [
+      0.027,
+      0.027,
+      0.027
+    ],
+    "dataType": "uint8"
+  },
+  "notes": [
+    {
+      "id": "battery-1",
+      "title": "An 18650 battery cell",
+      "body": "A standard lithium-ion cell, 18 mm wide and 65 mm long, as used in laptops, power tools and e-bikes. The scan has 1.7 billion voxels and is streamed: your browser only fetches what you look at.\n\nUse the arrows at the top of this panel to look inside.",
+      "createdAt": "2026-12-26T12:00:00.000Z",
+      "anchor": {
+        "type": "voxel",
+        "voxel": [
+          400,
+          60,
+          1300
+        ]
+      },
+      "viewState": {
+        "slices": {
+          "xy": 1334,
+          "xz": 400,
+          "yz": 400
+        },
+        "crosshairPos": {
+          "x": 400,
+          "y": 400,
+          "z": 1334
+        },
+        "crosshairsEnabled": false,
+        "zoom": 1,
+        "pan": {
+          "xy": {
+            "x": 0,
+            "y": 0
+          },
+          "xz": {
+            "x": 0,
+            "y": 0
+          },
+          "yz": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        "viewRotationQuarter": 0,
+        "windowMin": 30,
+        "windowMax": 210,
+        "maximizedView": null,
+        "mip": {
+          "azimuth": -1.0472,
+          "elevation": -0.4363,
+          "roll": 0,
+          "distance": 0.9,
+          "pan": {
+            "x": 0.1778,
+            "y": 0
+          },
+          "gamma": 1,
+          "renderMode": 3,
+          "surfaceLevel": 60
+        }
+      },
+      "roiIds": []
+    },
+    {
+      "id": "battery-2",
+      "title": "Cap and crimp",
+      "body": "The 3D view is cut open at the YZ slice. The steel can is grooved and folded over the cap to seal the cell; the thinner parts below belong to the cap assembly.\n\nThe dark bands next to thick metal are scan artifacts, not gaps.",
+      "createdAt": "2026-12-26T12:00:00.000Z",
+      "anchor": {
+        "type": "voxel",
+        "voxel": [
+          400,
+          712,
+          190
+        ]
+      },
+      "viewState": {
+        "slices": {
+          "xy": 190,
+          "xz": 712,
+          "yz": 400
+        },
+        "crosshairPos": {
+          "x": 400,
+          "y": 712,
+          "z": 190
+        },
+        "crosshairsEnabled": false,
+        "zoom": 4,
+        "pan": {
+          "xy": {
+            "x": -0.5,
+            "y": -312.5
+          },
+          "xz": {
+            "x": -0.5,
+            "y": 1143.5
+          },
+          "yz": {
+            "x": -312.5,
+            "y": 1143.5
+          }
+        },
+        "viewRotationQuarter": 0,
+        "windowMin": 30,
+        "windowMax": 210,
+        "maximizedView": null,
+        "mip": {
+          "azimuth": -0.3491,
+          "elevation": -0.3491,
+          "roll": 0,
+          "distance": 2.5,
+          "pan": {
+            "x": 0.0642,
+            "y": -0.3534
+          },
+          "gamma": 1,
+          "renderMode": 3,
+          "surfaceLevel": 60,
+          "clip": "yz"
+        }
+      },
+      "roiIds": []
+    },
+    {
+      "id": "battery-3",
+      "title": "The winding",
+      "body": "Cathode, anode and separators are wound into a \"jelly roll\". The broad bright bands are the cathode, the thin lines between them the copper foil of the anode. A metal tube supports the centre.",
+      "createdAt": "2026-12-26T12:00:00.000Z",
+      "anchor": {
+        "type": "voxel",
+        "voxel": [
+          410,
+          372,
+          1300
+        ]
+      },
+      "viewState": {
+        "slices": {
+          "xy": 1300,
+          "xz": 372,
+          "yz": 410
+        },
+        "crosshairPos": {
+          "x": 410,
+          "y": 372,
+          "z": 1300
+        },
+        "crosshairsEnabled": false,
+        "zoom": 2,
+        "pan": {
+          "xy": {
+            "x": -10.5,
+            "y": 27.5
+          },
+          "xz": {
+            "x": -10.5,
+            "y": 33.5
+          },
+          "yz": {
+            "x": 27.5,
+            "y": 33.5
+          }
+        },
+        "viewRotationQuarter": 0,
+        "windowMin": 30,
+        "windowMax": 210,
+        "maximizedView": null,
+        "mip": {
+          "azimuth": -1.0472,
+          "elevation": -0.8727,
+          "roll": 0,
+          "distance": 2.5,
+          "pan": {
+            "x": 0.0643,
+            "y": -0.0081
+          },
+          "gamma": 1,
+          "renderMode": 3,
+          "surfaceLevel": 60,
+          "clip": "xy"
+        }
+      },
+      "roiIds": []
+    },
+    {
+      "id": "battery-4",
+      "title": "Defect or not?",
+      "body": "The dark arc looks like a gap in the winding, but it runs along the whole cell. It is most likely the aluminium strip that connects the cathode to the cap: aluminium absorbs fewer X-rays than the electrodes around it.",
+      "createdAt": "2026-12-26T12:00:00.000Z",
+      "anchor": {
+        "type": "voxel",
+        "voxel": [
+          598,
+          420,
+          1300
+        ]
+      },
+      "viewState": {
+        "slices": {
+          "xy": 1300,
+          "xz": 420,
+          "yz": 598
+        },
+        "crosshairPos": {
+          "x": 598,
+          "y": 420,
+          "z": 1300
+        },
+        "crosshairsEnabled": false,
+        "zoom": 4,
+        "pan": {
+          "xy": {
+            "x": -198.5,
+            "y": -20.5
+          },
+          "xz": {
+            "x": -198.5,
+            "y": 33.5
+          },
+          "yz": {
+            "x": -20.5,
+            "y": 33.5
+          }
+        },
+        "viewRotationQuarter": 0,
+        "windowMin": 30,
+        "windowMax": 210,
+        "maximizedView": null,
+        "mip": {
+          "azimuth": -1.0472,
+          "elevation": -1.309,
+          "roll": 0,
+          "distance": 2.6,
+          "pan": {
+            "x": 0.0618,
+            "y": -0.0033
+          },
+          "gamma": 1,
+          "renderMode": 3,
+          "surfaceLevel": 60,
+          "clip": "xy"
+        }
+      },
+      "roiIds": []
+    },
+    {
+      "id": "battery-5",
+      "title": "Anode overhang",
+      "body": "The anode has to reach past the cathode, otherwise lithium metal can deposit on it during charging. Here its thin edges stand about 0.6 mm above the cathode, and some of the tips are bent.\n\nChecking this overhang is a common use of CT in battery production.",
+      "createdAt": "2026-12-26T12:00:00.000Z",
+      "anchor": {
+        "type": "voxel",
+        "voxel": [
+          400,
+          177,
+          322
+        ]
+      },
+      "viewState": {
+        "slices": {
+          "xy": 322,
+          "xz": 177,
+          "yz": 400
+        },
+        "crosshairPos": {
+          "x": 400,
+          "y": 177,
+          "z": 322
+        },
+        "crosshairsEnabled": false,
+        "zoom": 10,
+        "pan": {
+          "xy": {
+            "x": -0.5,
+            "y": 222.5
+          },
+          "xz": {
+            "x": -0.5,
+            "y": 1011.5
+          },
+          "yz": {
+            "x": 222.5,
+            "y": 1011.5
+          }
+        },
+        "viewRotationQuarter": 0,
+        "windowMin": 30,
+        "windowMax": 210,
+        "maximizedView": null,
+        "mip": {
+          "azimuth": -0.3491,
+          "elevation": -0.3491,
+          "roll": 0,
+          "distance": 7,
+          "pan": {
+            "x": -0.0368,
+            "y": -0.3495
+          },
+          "gamma": 1,
+          "renderMode": 3,
+          "surfaceLevel": 60,
+          "clip": "yz"
+        }
+      },
+      "roiIds": []
+    },
+    {
+      "id": "battery-6",
+      "title": "Only the metal",
+      "body": "A higher iso value leaves the densest parts: the can, the centre tube and a strip along the can wall. That strip connects the anode to the can, the negative pole of the cell. Look for the rows of dents on it.\n\nNow it is your turn: pick another clipping plane in the 3D menu and scroll its slice to move the cut.",
+      "createdAt": "2026-12-26T12:00:00.000Z",
+      "anchor": {
+        "type": "voxel",
+        "voxel": [
+          210,
+          130,
+          2000
+        ]
+      },
+      "viewState": {
+        "slices": {
+          "xy": 2000,
+          "xz": 130,
+          "yz": 210
+        },
+        "crosshairPos": {
+          "x": 210,
+          "y": 130,
+          "z": 2000
+        },
+        "crosshairsEnabled": false,
+        "zoom": 3,
+        "pan": {
+          "xy": {
+            "x": 189.5,
+            "y": 269.5
+          },
+          "xz": {
+            "x": 189.5,
+            "y": -666.5
+          },
+          "yz": {
+            "x": 269.5,
+            "y": -666.5
+          }
+        },
+        "viewRotationQuarter": 0,
+        "windowMin": 30,
+        "windowMax": 210,
+        "maximizedView": null,
+        "mip": {
+          "azimuth": 0.9599,
+          "elevation": -0.6981,
+          "roll": 0,
+          "distance": 2.5,
+          "pan": {
+            "x": 0.064,
+            "y": 0.2346
+          },
+          "gamma": 1,
+          "renderMode": 3,
+          "surfaceLevel": 128,
+          "clip": "xy"
+        }
+      },
+      "roiIds": []
+    }
+  ]
+}

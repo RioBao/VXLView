@@ -185,6 +185,8 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md). See [CONTRIBUTI
 
 VXL View is licensed under [Apache-2.0](LICENSE). The "VXL View" name and logos are not covered: you may keep them in unmodified copies, but please use your own in a modified version you distribute.
 
-The sample scan and the pictures of it in `docs/` are not under Apache-2.0 but [CC BY-NC 4.0](public/samples/LICENSE.txt), which does not allow commercial use. If you use the viewer commercially, leave `public/samples/` and the sample button out of your copy.
+The sample scan and the pictures of it in `docs/` are not under Apache-2.0 but [CC BY-NC 4.0](public/samples/LICENSE.txt), which does not allow commercial use. If you use the viewer commercially, leave the iguana files in `public/samples/` and the sample button out of your copy.
+
+The battery scan is streamed from the address in `VITE_BATTERY_SCAN_URL` when the viewer is built; without it, its button is hidden. It is [CC BY 4.0](public/samples/LICENSE.txt).
 
 Third-party notices are in [public/THIRD-PARTY-NOTICES.txt](public/THIRD-PARTY-NOTICES.txt).

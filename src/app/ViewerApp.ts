@@ -203,8 +203,11 @@ function getNormalizedTravel(from: number, to: number, size: number): number {
 
 /** Credit and license are in public/samples/LICENSE.txt. */
 const SAMPLE_SCAN = 'samples/desert-iguana.nii.gz';
-/** A tour of the sample, in the format of Export Notes. */
+/** Tours of the samples, in the format of Export Notes. */
 const SAMPLE_TOUR = 'samples/desert-iguana-tour.json';
+const BATTERY_TOUR = 'samples/battery-18650-tour.json';
+/** A second sample, streamed from here. Too large for the repository; without a URL its button is hidden. */
+const BATTERY_SCAN_URL = import.meta.env.VITE_BATTERY_SCAN_URL as string | undefined;
 
 function formatRulerDistance(dist: number, unit: string): string {
     if (dist >= 100) return `${Math.round(dist)} ${unit}`;
@@ -756,7 +759,16 @@ export class ViewerApp {
         this.filePicker = new FilePicker(fileInput, dropZone, (result) => this.handleFiles(result));
 
         document.getElementById('startOpenBtn')?.addEventListener('click', () => this.filePicker?.open());
-        document.getElementById('sampleBtn')?.addEventListener('click', () => void this.openSample());
+        document.getElementById('sampleBtn')?.addEventListener('click', () => {
+            void this.openWithTour(SAMPLE_TOUR, () => this.openSample());
+        });
+        if (BATTERY_SCAN_URL) {
+            const button = document.getElementById('batterySampleBtn')!;
+            button.hidden = document.getElementById('batteryCredit')!.hidden = false;
+            button.addEventListener('click', () => {
+                void this.openWithTour(BATTERY_TOUR, () => this.loadFromUrl(BATTERY_SCAN_URL));
+            });
+        }
 
         // Controls
         this.initControls();
@@ -2020,9 +2032,6 @@ export class ViewerApp {
         this.uiState.setLoading(true);
         this.loadingOverlay.showLoading('Downloading sample scan...');
         const loadGeneration = this.volumeLoadGeneration;
-        const tour = fetch(`${import.meta.env.BASE_URL}${SAMPLE_TOUR}`)
-            .then(response => response.json() as Promise<{ notes: InspectionNote[] }>)
-            .catch((err) => { console.warn('The tour of the sample could not be loaded:', err); return null; });
         let file: File;
         try {
             const response = await fetch(`${import.meta.env.BASE_URL}${SAMPLE_SCAN}`);
@@ -2036,8 +2045,16 @@ export class ViewerApp {
         }
         // Another file was opened during the download.
         if (loadGeneration !== this.volumeLoadGeneration) return;
-        const previous = this.volume;
         await this.handleFiles(groupFiles([file]));
+    }
+
+    /** Open a sample scan and start its tour. The scan also opens if the tour can't be loaded. */
+    private async openWithTour(tourFile: string, open: () => Promise<void>): Promise<void> {
+        const tour = fetch(`${import.meta.env.BASE_URL}${tourFile}`)
+            .then(response => response.json() as Promise<{ notes: InspectionNote[] }>)
+            .catch((err) => { console.warn('The tour of the sample could not be loaded:', err); return null; });
+        const previous = this.volume;
+        await open();
         const sample = this.volume;
         const loadedTour = await tour;
         // The scan may have failed to open, or another one was opened since.
