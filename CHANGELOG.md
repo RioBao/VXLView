@@ -6,6 +6,7 @@
 - One menu chooses the 3D view: Isosurface, Sum projection, MIP or MinIP. Quality, Mode, Gamma, Transfer Function and Lighting are gone. The Compositing mode, which could hang the GPU, is replaced by Isosurface; saved views that used it open as Isosurface.
 - The 3D view stays fluid on slow computers: it draws fewer pixels while moving and sharpens when it rests
 - Sum projection replaces Average: it adds up the grey values above background along each ray, so thickness counts, and sets its own exposure. Values below the material threshold are faded down to suppress noise, so it is not quantitative.
+- **Clipping plane** in the 3D menu: cuts the volume open at one of the slices, on the side facing you, and shows the grey values on the cut. Scrolling the slice moves the cut. Notes remember it.
 - The sample scan opens with a short tour: five notes that glide from the skin to the inside of the bone
 - Notes are marked in the 3D view as well as in the slices, and remember how far the 3D view was moved sideways
 - Fixed the notes panel running off the bottom of the window

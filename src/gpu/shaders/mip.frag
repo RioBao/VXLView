@@ -22,10 +22,11 @@ layout(std140) uniform Uniforms {
     float mode;
     float maskEnabled;
     float maskOpacity;
-    float unused;
+    float clipAxis;
     float background;
     float material;
     float density;
+    float clipPosition;
 };
 uniform bool hasLabels;
 uniform sampler3D volume;
@@ -91,6 +92,10 @@ void main() {
     vec3 tMax = max(t0, t1);
     float near = max(tMin.x, max(tMin.y, tMin.z));
     float far = min(tMax.x, min(tMax.y, tMax.z));
+    if (clipAxis >= 0.0) {
+        int axis = int(clipAxis);
+        near = max(near, ((clipPosition - 0.5) * size[axis] - origin[axis]) / dir[axis]);
+    }
     if (near >= far) return;
 
     // From here on distances along the ray are in voxels.

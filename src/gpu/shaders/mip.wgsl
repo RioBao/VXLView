@@ -22,11 +22,12 @@ struct Uniforms {
     mode: f32,
     maskEnabled: f32,
     maskOpacity: f32,
-    unused: f32,
+    clipAxis: f32,      // the clipping plane cuts across x, y or z; -1 for none
     // Sum projection: see MaterialLevels
     background: f32,
     material: f32,
     density: f32,
+    clipPosition: f32,  // 0 to 1 along the axis
 };
 
 const MIP = 0;
@@ -123,8 +124,13 @@ fn fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
     let t1 = (0.5 * size - origin) / dir;
     let tMin = min(t0, t1);
     let tMax = max(t0, t1);
-    let near = max(tMin.x, max(tMin.y, tMin.z));
+    var near = max(tMin.x, max(tMin.y, tMin.z));
     let far = min(tMax.x, min(tMax.y, tMax.z));
+    // The clipping plane removes what lies in front of it.
+    if (u.clipAxis >= 0.0) {
+        let axis = i32(u.clipAxis);
+        near = max(near, ((u.clipPosition - 0.5) * size[axis] - origin[axis]) / dir[axis]);
+    }
     if (near >= far) { return empty; }
 
     // From here on distances along the ray are in voxels.
@@ -195,7 +201,7 @@ fn fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
     var color = empty.rgb;
     if (mode == SURFACE) {
         if (surface == 0.0) {
-            // The volume itself is cut here: show its grey values, like a slice.
+            // The volume is cut here, by its border or the clipping plane: show its grey values, like a slice.
             color = vec3f(windowed(sampleVolume(start)));
         } else if (surface > 0.0) {
             var outside = surface - stepSize;

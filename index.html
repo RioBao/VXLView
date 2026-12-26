@@ -316,6 +316,15 @@
                                             <label for="view3DSlider"><span id="view3DSliderLabel">Brightness</span> <span id="view3DSliderValue">0</span></label>
                                             <input type="range" id="view3DSlider" min="-3" max="3" step="any" value="0">
                                         </div>
+                                        <div class="control-row">
+                                            <label for="clip3DSelect">Clipping plane</label>
+                                            <select id="clip3DSelect" title="Cuts the volume open at a slice, on the side facing you. Scroll that slice to move the cut.">
+                                                <option value="" selected>Off</option>
+                                                <option value="xy">At XY slice</option>
+                                                <option value="xz">At XZ slice</option>
+                                                <option value="yz">At YZ slice</option>
+                                            </select>
+                                        </div>
                                         <div class="control-row" id="resolution3DRow">
                                             <label for="resolution3DSelect">Resolution</label>
                                             <select id="resolution3DSelect">

@@ -78,6 +78,8 @@ export abstract class MIPRenderer {
     gamma = 1.0;
     /** Grey value of the isosurface. */
     surfaceLevel = 0;
+    /** Clipping plane across axis x, y or z (0 to 2), at 0 to 1 along it. Removes the side facing the viewer. */
+    clip: { axis: number; position: number } | null = null;
     /** What the sum projection counts as material, and how much of it turns a pixel nearly white. */
     levels: MaterialLevels = { surface: 1, background: 0, density: 1 };
 
@@ -198,8 +200,8 @@ export abstract class MIPRenderer {
             ...up, this.panY,
             ...fwd, this.surfaceLevel,
             0, 0, this.displayMin, this.displayMax,
-            this.renderMode, Number(this.maskOverlayEnabled), this.maskOverlayOpacity, 0,
-            this.levels.background, this.levels.surface, this.levels.density, 0,
+            this.renderMode, Number(this.maskOverlayEnabled), this.maskOverlayOpacity, this.clip?.axis ?? -1,
+            this.levels.background, this.levels.surface, this.levels.density, this.clip?.position ?? 0,
         ]);
     }
 

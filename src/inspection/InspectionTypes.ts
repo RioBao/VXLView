@@ -1,3 +1,5 @@
+import type { ViewAxis } from '../types.js';
+
 /** Snapshot of the entire viewer state for note anchoring */
 export interface ViewSnapshot {
     slices: { xy: number; xz: number; yz: number };
@@ -26,6 +28,8 @@ export interface ViewSnapshot {
         renderMode: number;
         /** Iso value; absent if it was never shown. */
         surfaceLevel?: number;
+        /** The slice the 3D view is cut open at; absent if it isn't. */
+        clip?: ViewAxis;
     };
 }
 

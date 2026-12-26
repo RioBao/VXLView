@@ -325,6 +325,8 @@ export class ViewerApp {
     // Crosshair state (volume voxel coords)
     private crosshairPos = { x: 0, y: 0, z: 0 };
     private crosshairsEnabled = false;
+    /** The slice at which the 3D view is cut open. */
+    private clipAxis: ViewAxis | null = null;
 
     // Ruler measurement
     private rulerMode = false;
@@ -768,6 +770,11 @@ export class ViewerApp {
         this.updateToolModePanelSide();
         // Every load path ends in setFileLoaded, after package notes/ROIs are imported.
         this.uiState.on('fileloaded', () => this.markWorkSaved());
+        this.uiState.on('slicechange', ({ axis }) => {
+            if (axis !== this.clipAxis) return;
+            this.setClip(axis);
+            this.mipRenderer?.render();
+        });
         this.markWorkSaved();
         window.addEventListener('beforeunload', (e) => {
             // Notes and ROIs live only in memory; closing the tab would lose them silently.
@@ -1903,6 +1910,7 @@ export class ViewerApp {
         this.notesFeature?.resetRuntimeState();
         this.getSegmentationFeature().resetRoiEntries();
         this.crosshairPos = { x: 0, y: 0, z: 0 };
+        this.setClip(null);
         this.uiState.update({
             appMode: AppMode.Viewing,
             slices: { xy: 0, xz: 0, yz: 0 },
@@ -2503,6 +2511,7 @@ export class ViewerApp {
                 gamma: mip?.getGamma() ?? 1.0,
                 renderMode: mip?.getRenderMode() ?? 0,
                 surfaceLevel: this.levelsSource ? undefined : mip?.surfaceLevel,
+                clip: this.clipAxis ?? undefined,
             },
         };
     }
@@ -2590,7 +2599,7 @@ export class ViewerApp {
                 this.mipRenderer.panY = state.mip.pan.y;
             }
             this.mipRenderer.gamma = state.mip.gamma;
-            this.apply3DView(state.mip.renderMode, state.mip.surfaceLevel);
+            this.apply3DView(state.mip);
         }
 
         this.updateCrosshairs();
@@ -2600,8 +2609,9 @@ export class ViewerApp {
     }
 
     /** Show a saved 3D view. Views saved before Isosurface existed have no level for it. */
-    private apply3DView(renderMode: number, surfaceLevel?: number): void {
+    private apply3DView({ renderMode, surfaceLevel, clip }: ViewSnapshot['mip']): void {
         if (!this.mipRenderer) return;
+        this.setClip(clip ?? null);
         this.mipRenderer.setRenderMode(renderMode);
         if (surfaceLevel !== undefined) {
             this.findMaterialLevels();
@@ -2648,7 +2658,7 @@ export class ViewerApp {
         const startLevel = start.mip.renderMode === state.mip.renderMode ? start.mip.surfaceLevel : undefined;
         const targetLevel = state.mip.surfaceLevel;
 
-        this.apply3DView(state.mip.renderMode, state.mip.surfaceLevel);
+        this.apply3DView(state.mip);
 
         this.viewSnapshotTransition.run({
             durationMs,
@@ -3166,6 +3176,14 @@ export class ViewerApp {
                 else mip.gamma = 2 ** -Number(slider.value);
                 this.sync3DControls();
                 mip.render();
+            });
+        }
+
+        const clipSelect = document.getElementById('clip3DSelect') as HTMLSelectElement | null;
+        if (clipSelect) {
+            this.addManagedEventListener(clipSelect, 'change', () => {
+                this.setClip((clipSelect.value || null) as ViewAxis | null);
+                this.mipRenderer?.render();
             });
         }
 
@@ -3756,6 +3774,17 @@ export class ViewerApp {
         return closed;
     }
 
+    /** Cut the 3D view open at the current slice of an axis, or not at all. */
+    private setClip(axis: ViewAxis | null): void {
+        this.clipAxis = axis;
+        (document.getElementById('clip3DSelect') as HTMLSelectElement).value = axis ?? '';
+        if (!this.mipRenderer) return;
+        const across = axis === 'yz' ? 0 : axis === 'xz' ? 1 : 2;
+        this.mipRenderer.clip = axis && this.volume
+            ? { axis: across, position: (this.uiState.state.slices[axis] + 0.5) / this.volume.dimensions[across] }
+            : null;
+    }
+
     private findMaterialLevels(): void {
         if (!this.mipRenderer || !this.levelsSource) return;
         this.mipRenderer.levels = materialLevels(this.levelsSource);
@@ -4044,6 +4073,7 @@ export class ViewerApp {
             if (this.mipRenderer) {
                 this.mipRenderer.resetCamera();
                 this.mipRenderer.gamma = 1.0;
+                this.setClip(null);
                 this.mipRenderer.setRenderMode(RENDER_MODE.MIP);
                 this.levelsSource = this.volume.getMIPVolume();
                 this.sync3DControls();
