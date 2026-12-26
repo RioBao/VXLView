@@ -7,6 +7,7 @@
 - The 3D view stays fluid on slow computers: it draws fewer pixels while moving and sharpens when it rests
 - Sum projection replaces Average: it adds up the grey values above background along each ray, so thickness counts, and sets its own exposure. Values below the material threshold are faded down to suppress noise, so it is not quantitative.
 - A second sample, for industrial CT: a full 18650 battery cell with 1.7 billion voxels, streamed, with its own tour
+- The cut face of the clipping plane shows the slice at full resolution, also when the 3D view is a preview
 - **Clipping plane** in the 3D menu: cuts the volume open at one of the slices, on the side facing you, and shows the grey values on the cut. Scrolling the slice moves the cut. Notes remember it.
 - Scans streamed from the web get a much sharper 3D view: after the slices are in, up to 40 MB more are fetched for it
 - The sample scan opens with a short tour: five notes that glide from the skin to the inside of the bone

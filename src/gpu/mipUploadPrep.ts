@@ -59,7 +59,7 @@ function f32ToF16(value: number): number {
 }
 
 /** Convert a voxel array to Uint16Array fp16 bytes (length-matching). */
-function toFloat16(src: VoxelTypedArray): Uint16Array {
+export function toFloat16(src: VoxelTypedArray): Uint16Array {
     const dst = new Uint16Array(src.length);
     for (let i = 0; i < src.length; i++) {
         dst[i] = f32ToF16(src[i]);

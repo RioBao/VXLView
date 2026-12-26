@@ -33,6 +33,7 @@ uniform sampler3D volume;
 uniform sampler3D bricks;
 uniform usampler3D labels;
 uniform sampler2D maskPalette;
+uniform sampler2D clipSlice;
 
 out vec4 fragColor;
 
@@ -56,6 +57,15 @@ vec3 gradient(vec3 p, float h) {
         sampleVolume(p + vec3(h, 0.0, 0.0)) - sampleVolume(p - vec3(h, 0.0, 0.0)),
         sampleVolume(p + vec3(0.0, h, 0.0)) - sampleVolume(p - vec3(0.0, h, 0.0)),
         sampleVolume(p + vec3(0.0, 0.0, h)) - sampleVolume(p - vec3(0.0, 0.0, h)));
+}
+
+float sampleClipSlice(vec3 p, vec3 across, vec3 down) {
+    float sum = 0.0;
+    for (int i = 0; i < 16; i++) {
+        vec3 q = p + ((float(i & 3) - 1.5) * across + (float(i >> 2) - 1.5) * down) * 0.25;
+        sum += textureLod(clipSlice, clipAxis == 2.0 ? q.xy : clipAxis == 1.0 ? q.xz : q.yz, 0.0).r;
+    }
+    return sum / 16.0;
 }
 
 float windowed(float value) {
@@ -92,9 +102,12 @@ void main() {
     vec3 tMax = max(t0, t1);
     float near = max(tMin.x, max(tMin.y, tMin.z));
     float far = min(tMax.x, min(tMax.y, tMax.z));
+    bool onClip = false;
+    vec3 clipNormal = vec3(equal(vec3(0.0, 1.0, 2.0), vec3(clipAxis)));
     if (clipAxis >= 0.0) {
-        int axis = int(clipAxis);
-        near = max(near, ((clipPosition - 0.5) * size[axis] - origin[axis]) / dir[axis]);
+        float plane = dot((clipPosition - 0.5) * size - origin, clipNormal) / dot(dir, clipNormal);
+        onClip = plane >= near;
+        near = max(near, plane);
     }
     if (near >= far) return;
 
@@ -159,7 +172,15 @@ void main() {
     vec3 color = empty;
     if (view == SURFACE) {
         if (surface == 0.0) {
-            color = vec3(windowed(sampleVolume(start)));
+            float value = sampleVolume(start);
+            if (onClip) {
+                float pixelSize = 1.0 / (canvas.y * zoom);
+                vec3 slant = dir / dot(dir, clipNormal);
+                vec3 across = (right - slant * dot(right, clipNormal)) * pixelSize / size;
+                vec3 down = (up - slant * dot(up, clipNormal)) * pixelSize / size;
+                value = sampleClipSlice(start / dims, across, down);
+            }
+            color = vec3(windowed(value));
         } else if (surface > 0.0) {
             float outside = surface - stepSize;
             float inside = surface;

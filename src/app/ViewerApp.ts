@@ -330,6 +330,8 @@ export class ViewerApp {
     private crosshairsEnabled = false;
     /** The slice at which the 3D view is cut open. */
     private clipAxis: ViewAxis | null = null;
+    /** The entry of drawnSlices whose content is on the cut face. */
+    private clippedSlice: object | null = null;
 
     // Ruler measurement
     private rulerMode = false;
@@ -782,11 +784,6 @@ export class ViewerApp {
         this.updateToolModePanelSide();
         // Every load path ends in setFileLoaded, after package notes/ROIs are imported.
         this.uiState.on('fileloaded', () => this.markWorkSaved());
-        this.uiState.on('slicechange', ({ axis }) => {
-            if (axis !== this.clipAxis) return;
-            this.setClip(axis);
-            this.mipRenderer?.render();
-        });
         this.markWorkSaved();
         window.addEventListener('beforeunload', (e) => {
             // Notes and ROIs live only in memory; closing the tab would lose them silently.
@@ -940,6 +937,7 @@ export class ViewerApp {
         renderer.render();
         this.drawRulerOnView(axis);
         this.notesFeature?.drawMarkersForAxis(axis, index);
+        if (axis === this.clipAxis) this.updateClip(axis, drawn);
 
         // If streaming and got a low-res fallback, request full-res async (only for phases that are unlocked)
         if (drawn.isLowRes && volume.isStreaming && this.axisActiveUnlocked[axis]) {
@@ -3796,11 +3794,20 @@ export class ViewerApp {
     private setClip(axis: ViewAxis | null): void {
         this.clipAxis = axis;
         (document.getElementById('clip3DSelect') as HTMLSelectElement).value = axis ?? '';
-        if (!this.mipRenderer) return;
+        this.clippedSlice = null;
+        const drawn = axis && this.drawnSlices[axis];
+        if (axis && drawn) this.updateClip(axis, drawn);
+        else if (this.mipRenderer) this.mipRenderer.clip = null;
+    }
+
+    /** Move the cut to the slice on screen, and show that slice on it. */
+    private updateClip(axis: ViewAxis, drawn: { volume: ViewerVolume; index: number }): void {
+        if (!this.mipRenderer || this.clippedSlice === drawn) return;
+        this.clippedSlice = drawn;
         const across = axis === 'yz' ? 0 : axis === 'xz' ? 1 : 2;
-        this.mipRenderer.clip = axis && this.volume
-            ? { axis: across, position: (this.uiState.state.slices[axis] + 0.5) / this.volume.dimensions[across] }
-            : null;
+        this.mipRenderer.clip = { axis: across, position: (drawn.index + 0.5) / drawn.volume.dimensions[across] };
+        this.mipRenderer.setClipSlice(drawn.volume.getRenderSlice(axis, drawn.index));
+        this.mipRenderer.render();
     }
 
     private findMaterialLevels(): void {

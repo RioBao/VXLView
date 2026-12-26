@@ -1,6 +1,6 @@
 import type { MaterialLevels } from '../data/materialLevels.js';
 import type { VolumeData } from '../data/VolumeData.js';
-import type { VoxelDataType, VoxelTypedArray } from '../types.js';
+import type { SliceData, VoxelDataType, VoxelTypedArray } from '../types.js';
 import type { MipUploadPrep } from './mipUploadPrep.js';
 import MipUploadWorker from './mipUploadWorker.ts?worker';
 import { CameraOrientation } from './CameraOrientation.js';
@@ -120,6 +120,9 @@ export abstract class MIPRenderer {
     ): boolean;
 
     abstract clearLabelVolume(): void;
+
+    /** Set the slice at the clipping plane. It is usually sharper than the volume here, so the cut face shows it. */
+    abstract setClipSlice(slice: SliceData): void;
 
     /** Draw one frame on the whole canvas; `uniforms` is laid out as in mip.wgsl. */
     protected abstract drawFrame(uniforms: Float32Array): void;

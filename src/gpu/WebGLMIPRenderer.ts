@@ -1,4 +1,5 @@
 import { MIPRenderer } from './MIPRenderer.js';
+import type { SliceData } from '../types.js';
 import type { MipUploadPrep } from './mipUploadPrep.js';
 import { WebGLView } from './WebGLView.js';
 import shaderSource from './shaders/mip.frag?raw';
@@ -8,6 +9,7 @@ const VOLUME = 0;
 const BRICKS = 1;
 const LABELS = 2;
 const PALETTE = 3;
+const CLIP_SLICE = 4;
 
 /** Ray marches the volume with WebGL 2, for browsers without WebGPU. */
 export class WebGLMIPRenderer extends MIPRenderer {
@@ -18,8 +20,9 @@ export class WebGLMIPRenderer extends MIPRenderer {
 
     constructor(canvas: HTMLCanvasElement, onLost: (message: string) => void) {
         super(canvas);
-        this.view = new WebGLView(canvas, shaderSource, ['volume', 'bricks', 'labels', 'maskPalette'], onLost);
+        this.view = new WebGLView(canvas, shaderSource, ['volume', 'bricks', 'labels', 'maskPalette', 'clipSlice'], onLost);
         this.view.createTexture(PALETTE, this.view.gl.TEXTURE_2D);
+        this.view.createTexture(CLIP_SLICE, this.view.gl.TEXTURE_2D, this.view.gl.LINEAR);
         const { gl } = this.view;
         gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, gl.createBuffer()); // the shader's Uniforms block
     }
@@ -60,6 +63,14 @@ export class WebGLMIPRenderer extends MIPRenderer {
         const { gl } = this.view;
         gl.activeTexture(gl.TEXTURE0 + PALETTE);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 256, 1, 0, gl.RGBA, gl.FLOAT, palette);
+        this.contentChanged = true;
+    }
+
+    setClipSlice({ data, width, height }: SliceData): void {
+        const { gl } = this.view;
+        gl.activeTexture(gl.TEXTURE0 + CLIP_SLICE);
+        const values = data instanceof Float32Array ? data : new Float32Array(data);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, width, height, 0, gl.RED, gl.FLOAT, values);
         this.contentChanged = true;
     }
 

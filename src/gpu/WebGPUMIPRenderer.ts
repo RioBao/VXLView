@@ -1,6 +1,7 @@
 import type { WebGPUContext } from './WebGPUContext.js';
 import { MIPRenderer, clamp01 } from './MIPRenderer.js';
-import type { MipUploadPrep } from './mipUploadPrep.js';
+import type { SliceData } from '../types.js';
+import { toFloat16, type MipUploadPrep } from './mipUploadPrep.js';
 import shaderSource from './shaders/mip.wgsl?raw';
 
 /** Edge of the bricks in the "has any label" map used to skip empty space. */
@@ -28,6 +29,7 @@ export class WebGPUMIPRenderer extends MIPRenderer {
     /** CPU copy of the label brick map, so region updates only rescan their bricks. */
     private labelBrickData: Uint8Array | null = null;
     private maskPaletteTexture: GPUTexture | null = null;
+    private clipTexture: GPUTexture | null = null;
     private maskPaletteBytes = new Uint8Array(256 * 4);
     constructor(gpu: WebGPUContext, canvas: HTMLCanvasElement) {
         super(canvas);
@@ -52,6 +54,7 @@ export class WebGPUMIPRenderer extends MIPRenderer {
                 { binding: 4, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'uint', viewDimension: '3d' } },
                 { binding: 5, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float', viewDimension: '2d' } },
                 { binding: 6, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'uint', viewDimension: '3d' } },
+                { binding: 7, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float', viewDimension: '2d' } },
             ],
         });
 
@@ -77,6 +80,7 @@ export class WebGPUMIPRenderer extends MIPRenderer {
         });
         this.setMaskPalette(this.createDefaultMaskPalette());
         this.clearLabelVolume();
+        this.setClipSlice({ data: new Uint8Array(1), width: 1, height: 1 });
     }
 
     protected get isLost(): boolean {
@@ -140,7 +144,8 @@ export class WebGPUMIPRenderer extends MIPRenderer {
             || !this.brickTexture
             || !this.labelTexture
             || !this.labelBrickTexture
-            || !this.maskPaletteTexture) {
+            || !this.maskPaletteTexture
+            || !this.clipTexture) {
             return;
         }
         this.bindGroup = this.gpu.device.createBindGroup({
@@ -153,8 +158,24 @@ export class WebGPUMIPRenderer extends MIPRenderer {
                 { binding: 4, resource: this.labelTexture.createView() },
                 { binding: 5, resource: this.maskPaletteTexture.createView() },
                 { binding: 6, resource: this.labelBrickTexture.createView() },
+                { binding: 7, resource: this.clipTexture.createView() },
             ],
         });
+    }
+
+    setClipSlice({ data, width, height }: SliceData): void {
+        const { device } = this.gpu;
+        if (this.clipTexture?.width !== width || this.clipTexture.height !== height) {
+            this.clipTexture?.destroy();
+            this.clipTexture = device.createTexture({
+                size: [width, height],
+                format: 'r16float',
+                usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+            });
+            this.rebuildBindGroup();
+        }
+        device.queue.writeTexture({ texture: this.clipTexture }, toFloat16(data).buffer, { bytesPerRow: width * 2 }, [width, height]);
+        this.contentChanged = true;
     }
 
     private createDefaultMaskPalette(): Float32Array {
@@ -400,6 +421,8 @@ export class WebGPUMIPRenderer extends MIPRenderer {
         this.labelBrickTexture = null;
         this.maskPaletteTexture?.destroy();
         this.maskPaletteTexture = null;
+        this.clipTexture?.destroy();
+        this.clipTexture = null;
         this.uniformBuffer.destroy();
     }
 }

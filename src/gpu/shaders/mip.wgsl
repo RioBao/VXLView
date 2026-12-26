@@ -45,6 +45,7 @@ const BACKGROUND = vec3f(0.039, 0.051, 0.075);
 @group(0) @binding(4) var labelTex: texture_3d<u32>;
 @group(0) @binding(5) var maskPaletteTex: texture_2d<f32>;
 @group(0) @binding(6) var labelBrickTex: texture_3d<u32>;  // 1 where a brick has any label
+@group(0) @binding(7) var clipSliceTex: texture_2d<f32>;    // the slice at the clipping plane
 
 @vertex
 fn vs(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4f {
@@ -67,6 +68,18 @@ fn gradient(p: vec3f, h: f32) -> vec3f {
         sampleVolume(p + vec3f(0.0, h, 0.0)) - sampleVolume(p - vec3f(0.0, h, 0.0)),
         sampleVolume(p + vec3f(0.0, 0.0, h)) - sampleVolume(p - vec3f(0.0, 0.0, h)),
     );
+}
+
+// Grey value of the slice at the clipping plane, averaged over a pixel: `p` is the
+// point on the plane, `across` and `down` lead to the next pixels. All 0 to 1.
+fn sampleClipSlice(p: vec3f, across: vec3f, down: vec3f) -> f32 {
+    var sum = 0.0;
+    for (var i = 0; i < 16; i++) {
+        let q = p + ((f32(i & 3) - 1.5) * across + (f32(i >> 2u) - 1.5) * down) * 0.25;
+        let uv = select(select(q.yz, q.xz, u.clipAxis == 1.0), q.xy, u.clipAxis == 2.0);
+        sum += textureSampleLevel(clipSliceTex, volumeSampler, uv, 0.0).r;
+    }
+    return sum / 16.0;
 }
 
 // Share of open space around a surface point: darkens gaps and holes.
@@ -127,9 +140,12 @@ fn fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
     var near = max(tMin.x, max(tMin.y, tMin.z));
     let far = min(tMax.x, min(tMax.y, tMax.z));
     // The clipping plane removes what lies in front of it.
+    var onClip = false;
+    let clipNormal = vec3f(vec3f(0.0, 1.0, 2.0) == vec3f(u.clipAxis));
     if (u.clipAxis >= 0.0) {
-        let axis = i32(u.clipAxis);
-        near = max(near, ((u.clipPosition - 0.5) * size[axis] - origin[axis]) / dir[axis]);
+        let plane = dot((u.clipPosition - 0.5) * size - origin, clipNormal) / dot(dir, clipNormal);
+        onClip = plane >= near;
+        near = max(near, plane);
     }
     if (near >= far) { return empty; }
 
@@ -202,7 +218,16 @@ fn fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
     if (mode == SURFACE) {
         if (surface == 0.0) {
             // The volume is cut here, by its border or the clipping plane: show its grey values, like a slice.
-            color = vec3f(windowed(sampleVolume(start)));
+            var value = sampleVolume(start);
+            if (onClip) {
+                // One pixel to the side, followed along the ray back to the plane.
+                let pixelSize = 1.0 / (u.canvas.y * u.zoom);
+                let slant = dir / dot(dir, clipNormal);
+                let across = (u.right - slant * dot(u.right, clipNormal)) * pixelSize / size;
+                let down = (u.up - slant * dot(u.up, clipNormal)) * pixelSize / size;
+                value = sampleClipSlice(start / u.dims, across, down);
+            }
+            color = vec3f(windowed(value));
         } else if (surface > 0.0) {
             var outside = surface - stepSize;
             var inside = surface;
