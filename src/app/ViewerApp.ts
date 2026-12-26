@@ -367,7 +367,7 @@ export class ViewerApp {
     private loadingOverlay!: LoadingOverlay;
     /** ?vxl= load kicked off at the top of initialize() so network RTTs overlap GPU/UI init. */
     private pendingVxlLoad: { url: string; promise: Promise<NetworkVolumeData> } | null = null;
-    /** Volume to find the material levels in when Surface or X-ray is first shown; null once done. */
+    /** Volume to find the material levels in when Isosurface or Sum projection is first shown; null once done. */
     private levelsSource: VolumeData | null = null;
     private overlayPanelState = new OverlayPanelStateController();
     private threeDControlsTimer: number | null = null;
@@ -2579,7 +2579,7 @@ export class ViewerApp {
         this.scheduleRender();
     }
 
-    /** Show a saved 3D view. Views saved before Surface existed have no level for it. */
+    /** Show a saved 3D view. Views saved before Isosurface existed have no level for it. */
     private apply3DView(renderMode: number, surfaceLevel?: number): void {
         if (!this.mipRenderer) return;
         this.mipRenderer.setRenderMode(renderMode);
@@ -3130,7 +3130,7 @@ export class ViewerApp {
             this.addManagedEventListener(slider, 'input', () => {
                 const mip = this.mipRenderer;
                 if (!mip) return;
-                if (mip.getRenderMode() === RENDER_MODE.Surface) mip.surfaceLevel = Number(slider.value);
+                if (mip.getRenderMode() === RENDER_MODE.Isosurface) mip.surfaceLevel = Number(slider.value);
                 else mip.gamma = 2 ** -Number(slider.value);
                 this.sync3DControls();
                 mip.render();
@@ -3731,7 +3731,7 @@ export class ViewerApp {
         this.levelsSource = null;
     }
 
-    /** Show the current 3D view in its menu and slider: a threshold for Surface, brightness for the others. */
+    /** Show the current 3D view in its menu and slider: the iso value for Isosurface, brightness for the others. */
     private sync3DControls(): void {
         const mip = this.mipRenderer;
         const viewSelect = document.getElementById('renderModeSelect') as HTMLSelectElement | null;
@@ -3740,13 +3740,13 @@ export class ViewerApp {
         const valueText = document.getElementById('view3DSliderValue');
         if (!mip || !viewSelect || !slider || !label || !valueText) return;
 
-        const surface = mip.getRenderMode() === RENDER_MODE.Surface;
-        if (surface || mip.getRenderMode() === RENDER_MODE.XRay) this.findMaterialLevels();
+        const surface = mip.getRenderMode() === RENDER_MODE.Isosurface;
+        if (surface || mip.getRenderMode() === RENDER_MODE.Sum) this.findMaterialLevels();
         viewSelect.value = String(mip.getRenderMode());
         slider.min = String(surface ? this.volume?.min ?? 0 : -3);
         slider.max = String(surface ? this.volume?.max ?? 1 : 3);
         slider.value = String(surface ? mip.surfaceLevel : -Math.log2(mip.gamma));
-        label.textContent = surface ? 'Threshold' : 'Brightness';
+        label.textContent = surface ? 'Iso value' : 'Brightness';
         valueText.textContent = formatNumeric(Number(Number(slider.value).toPrecision(3)));
         this.update3DStatusChip();
     }

@@ -39,7 +39,7 @@ const click = (page, selector) => page.$eval(selector, el => el.click());
 const STEPS = {
     mip: async () => {},
     minip: page => select(page, '#renderModeSelect', '1'),
-    average: page => select(page, '#renderModeSelect', '2'),
+    sum: page => select(page, '#renderModeSelect', '2'),
     surface: page => select(page, '#renderModeSelect', '3'),
     threshold: async (page) => {
         await select(page, '#renderModeSelect', '0');

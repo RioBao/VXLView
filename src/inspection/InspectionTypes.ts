@@ -22,7 +22,7 @@ export interface ViewSnapshot {
         gamma: number;
         /** One of RENDER_MODE. */
         renderMode: number;
-        /** Grey value of the Surface view; absent if it was never shown. */
+        /** Iso value; absent if it was never shown. */
         surfaceLevel?: number;
     };
 }

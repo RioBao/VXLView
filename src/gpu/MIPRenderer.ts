@@ -12,8 +12,8 @@ const DEFAULT_ELEVATION = 20 * Math.PI / 180;
 export const RENDER_MODE = {
     MIP: 0,
     MinIP: 1,
-    XRay: 2,
-    Surface: 3,
+    Sum: 2,
+    Isosurface: 3,
 } as const;
 
 /** Canvas sizes to draw at, as a share of the full size. */
@@ -74,9 +74,9 @@ export abstract class MIPRenderer {
     displayMin = 0;
     displayMax = 1;
     gamma = 1.0;
-    /** Grey value where the Surface mode finds material. */
+    /** Grey value of the isosurface. */
     surfaceLevel = 0;
-    /** What the X-ray mode counts as material, and how much of it turns a pixel nearly white. */
+    /** What the sum projection counts as material, and how much of it turns a pixel nearly white. */
     levels: MaterialLevels = { surface: 1, background: 0, density: 1 };
 
     // Volume info
@@ -238,7 +238,7 @@ export abstract class MIPRenderer {
 
     /**
      * The voxels to draw: a downsampled volume projects the extremes of its
-     * source, because averages fade thin and small features. Surface and X-ray need
+     * source, because averages fade thin and small features. The isosurface and the sum need
      * the averages: extremes would thicken every wall.
      */
     private voxelsFor({ data, extremes }: VolumeData): VoxelTypedArray {

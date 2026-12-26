@@ -1,6 +1,6 @@
 import type { VolumeData } from './VolumeData.js';
 
-/** Grey values that tell material from its surroundings, for the Surface and X-ray views. */
+/** Grey values that tell material from its surroundings, for the Isosurface and Sum projection views. */
 export interface MaterialLevels {
     /** Where the first surface is shown. */
     surface: number;
@@ -16,8 +16,8 @@ export function materialLevels(volume: VolumeData): MaterialLevels {
     return { surface, background, density: denseRay(volume, background, surface) };
 }
 
-/** What a voxel adds to an X-ray: its grey value above background, faded in up to `surface` to keep noise out. */
-function xrayDensity(value: number, background: number, surface: number): number {
+/** What a voxel adds to a sum projection: its grey value above background, faded in up to `surface` to keep noise out. */
+function weighted(value: number, background: number, surface: number): number {
     const above = Math.max(0, value - background);
     return above * Math.min(1, above / (surface - background)) ** 2;
 }
@@ -33,14 +33,14 @@ function commonestBelow({ data, min }: VolumeData, limit: number): number {
     return min + (counts.indexOf(Math.max(...counts)) + 0.5) / scale;
 }
 
-/** The 99th percentile of the X-ray density over rays along z. */
+/** The 99th percentile of the sum projection along z. */
 function denseRay({ data, dimensions: [nx, ny, nz], spacing }: VolumeData, background: number, surface: number): number {
     const step = Math.max(1, Math.round(Math.sqrt(data.length / SAMPLES)));
     const rays = new Float64Array(Math.ceil(nx / step) * Math.ceil(ny / step));
     for (let z = 0; z < nz; z++) {
         let ray = 0;
         for (let y = 0; y < ny; y += step) {
-            for (let x = 0; x < nx; x += step) rays[ray++] += xrayDensity(data[(z * ny + y) * nx + x], background, surface);
+            for (let x = 0; x < nx; x += step) rays[ray++] += weighted(data[(z * ny + y) * nx + x], background, surface);
         }
     }
     const voxelLength = spacing[2] / Math.max(nx * spacing[0], ny * spacing[1], nz * spacing[2]);

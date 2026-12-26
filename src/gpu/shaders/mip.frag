@@ -37,7 +37,7 @@ out vec4 fragColor;
 
 const int MIP = 0;
 const int MINIP = 1;
-const int XRAY = 2;
+const int SUM = 2;
 const int SURFACE = 3;
 const float BRICK = 8.0;
 const vec3 BACKGROUND = vec3(0.039, 0.051, 0.075);
@@ -120,7 +120,7 @@ void main() {
         vec2 brick = texelFetch(bricks, clamp(ivec3(p / BRICK), ivec3(0), lastBrick), 0).rg;
         bool useful = view == MIP ? brick.y > best && best < window.y
             : view == MINIP ? brick.x < best && best > window.x && brick.y >= window.x
-            : view == XRAY ? brick.y > background
+            : view == SUM ? brick.y > background
             : surface < 0.0 && brick.y >= surfaceLevel;
         if (!useful && !masked) {
             vec3 exits = ((floor(p / BRICK) + nextFace) * BRICK - p) / ray;
@@ -164,7 +164,7 @@ void main() {
             }
             color = shadeSurface(start + ray * inside);
         }
-    } else if (view == XRAY) {
+    } else if (view == SUM) {
         color = vec3(1.0 - exp(-1.3 * sum / (voxelsPerUnit * density * gamma)));
     } else if (count > 0.0) {
         color = vec3(pow(windowed(best), gamma));

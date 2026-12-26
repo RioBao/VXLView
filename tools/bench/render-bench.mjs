@@ -8,7 +8,7 @@
  *   npm run bench:3d -- <raw> <metadata> [--views=0,1,2,3] [--level=<grey value>] [--mid]
  *       [--no-speed] [--plain=<raw of the same phantom without defects>] [--dist=<build>] [--out=<dir>]
  *
- * --level sets the Surface threshold instead of the automatic one. A defect
+ * --level sets the iso value instead of the automatic one. A defect
  * counts as seen if the picture differs there from the defect-free phantom.
  */
 import puppeteer from 'puppeteer-core';
@@ -28,7 +28,7 @@ if (files.length < 2) {
 }
 const dist = flag('dist') ?? path.join(repoRoot, 'dist');
 const views = (flag('views') ?? '0,1,2,3').split(',');
-const NAMES = { 0: 'Brightest', 1: 'Darkest', 2: 'X-ray', 3: 'Surface' };
+const NAMES = { 0: 'MIP', 1: 'MinIP', 2: 'Sum', 3: 'Isosurface' };
 const TURN_MS = 1500;
 /** Difference, of 255 grey levels, that counts as seen. */
 const SEEN = 8;

@@ -1,7 +1,7 @@
 // 3D view: marches one ray per pixel through the volume, one sample per voxel.
 //
-// Brightest and darkest keep one sample of the ray, X-ray adds up the material.
-// Surface stops where the grey value first reaches a level and lights that
+// MIP and MinIP keep one sample of the ray, Sum adds up the material. The
+// isosurface mode stops where the grey value first reaches a level and lights that
 // point. Bricks of 8^3 voxels that cannot change the pixel are stepped over.
 // mip.frag is the WebGL version of this file; keep the two in step.
 
@@ -23,7 +23,7 @@ struct Uniforms {
     maskEnabled: f32,
     maskOpacity: f32,
     unused: f32,
-    // X-ray: see MaterialLevels
+    // Sum projection: see MaterialLevels
     background: f32,
     material: f32,
     density: f32,
@@ -31,7 +31,7 @@ struct Uniforms {
 
 const MIP = 0;
 const MINIP = 1;
-const XRAY = 2;
+const SUM = 2;
 const SURFACE = 3;
 
 const BRICK = 8.0;
@@ -159,7 +159,7 @@ fn fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
             case MIP: { useful = brick.y > best && best < u.window.y; }
             // Bricks darker than the window (air around the part) don't count.
             case MINIP: { useful = brick.x < best && best > u.window.x && brick.y >= u.window.x; }
-            case XRAY: { useful = brick.y > u.background; }
+            case SUM: { useful = brick.y > u.background; }
             default: { useful = surface < 0.0 && brick.y >= u.surfaceLevel; }
         }
         let labelled = u.maskEnabled > 0.5 && overlay.a < 0.99 && textureLoad(labelBrickTex, min(brickIndex, vec3i(textureDimensions(labelBrickTex)) - 1), 0).r > 0u;
@@ -206,7 +206,7 @@ fn fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
             }
             color = shadeSurface(start + ray * inside);
         }
-    } else if (mode == XRAY) {
+    } else if (mode == SUM) {
         color = vec3f(1.0 - exp(-1.3 * sum / (voxelsPerUnit * u.density * u.gamma)));
     } else if (count > 0.0) {
         color = vec3f(pow(windowed(best), u.gamma));
