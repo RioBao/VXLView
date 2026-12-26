@@ -4,7 +4,8 @@
  *
  *   'slice' → 4x4 box-downsample one preview XY slice (for the early 3D preview)
  *   'chunk' → one pass over a run of whole z-slices that computes the chunk's
- *             min/max and its share of the 4x-downsampled 3D volume. The run
+ *             min/max and its share of the 4x-downsampled 3D volume, with the
+ *             lowest and highest voxel of every 4x4x4 block. The run
  *             starts at a z that is a multiple of 4, so each chunk owns whole
  *             4-slice groups and the results can be stacked without overlap.
  *             With `returnBuffer` the chunk is handed back afterwards, so the
@@ -30,6 +31,7 @@
  */
 
 import type { VoxelDataType } from '../types.js';
+import { createExtremes, type Extremes } from './extremes.js';
 import { CACHE_BRICK, CACHE_DIR, CACHE_META_VERSION, type CacheMeta } from './brickCacheFormat.js';
 
 export type { CacheMeta };
@@ -64,6 +66,8 @@ export interface FillResponse {
     id: number;
     /** 4x-downsampled data: one XY plane for 'slice', ceil(slices/4) planes for 'chunk'. */
     lowRes: Float32Array;
+    /** Lowest and highest voxel behind each `lowRes` value. */
+    extremes: Extremes;
     min: number;
     max: number;
     /** The request's buffer, when it asked for it back. */
@@ -114,13 +118,14 @@ function bytesFor(dataType: VoxelDataType): number {
 
 // ---- Downsampling + min/max ----
 
-/** Sum each 4x4x4 block of `slices` XY planes into `acc`, tracking min/max. */
-function accumulate(src: VoxelArray, nx: number, ny: number, slices: number, acc: Float32Array): { min: number; max: number } {
+/** Sum each 4x4x4 block of `slices` XY planes into `acc` and its extremes into `lows`/`highs`; returns the overall min/max. */
+function accumulate(
+    src: VoxelArray, nx: number, ny: number, slices: number,
+    acc: Float32Array, { min: lows, max: highs }: Extremes,
+): { min: number; max: number } {
     const dnx = Math.ceil(nx / 4);
     const dny = Math.ceil(ny / 4);
     const nx4 = nx & ~3;
-    let min = Infinity;
-    let max = -Infinity;
     for (let z = 0; z < slices; z++) {
         const planeOut = (z >> 2) * dnx * dny;
         for (let y = 0; y < ny; y++) {
@@ -135,14 +140,19 @@ function accumulate(src: VoxelArray, nx: number, ny: number, slices: number, acc
                 const b = src[i + 1];
                 const c = src[i + 2];
                 const d = src[i + 3];
-                if (a < min) min = a;
-                if (a > max) max = a;
-                if (b < min) min = b;
-                if (b > max) max = b;
-                if (c < min) min = c;
-                if (c > max) max = c;
-                if (d < min) min = d;
-                if (d > max) max = d;
+                // Independent compares: pairing them up measured half as fast.
+                let lo = lows[o];
+                let hi = highs[o];
+                if (a < lo) lo = a;
+                if (a > hi) hi = a;
+                if (b < lo) lo = b;
+                if (b > hi) hi = b;
+                if (c < lo) lo = c;
+                if (c > hi) hi = c;
+                if (d < lo) lo = d;
+                if (d > hi) hi = d;
+                lows[o] = lo;
+                highs[o] = hi;
                 acc[o] += a + b + c + d;
             }
             if (i < end) {
@@ -151,12 +161,18 @@ function accumulate(src: VoxelArray, nx: number, ny: number, slices: number, acc
                 for (; i < end; i++) {
                     const v = src[i];
                     sum += v;
-                    if (v < min) min = v;
-                    if (v > max) max = v;
+                    if (v < lows[o]) lows[o] = v;
+                    if (v > highs[o]) highs[o] = v;
                 }
                 acc[o] += sum;
             }
         }
+    }
+    let min = Infinity;
+    let max = -Infinity;
+    for (let o = 0; o < acc.length; o++) {
+        if (lows[o] < min) min = lows[o];
+        if (highs[o] > max) max = highs[o];
     }
     return { min, max };
 }
@@ -430,14 +446,16 @@ self.onmessage = (e: MessageEvent<FillSliceRequest | FillChunkRequest | CacheReq
             const buffer = Array.isArray(req.buffer) ? joinBuffers(req.buffer) : req.buffer;
             const src = viewAs(buffer, req.dataType);
             const lowRes = new Float32Array(Math.ceil(req.nx / 4) * Math.ceil(req.ny / 4) * Math.ceil(slices / 4));
-            const { min, max } = accumulate(src, req.nx, req.ny, slices, lowRes);
+            const extremes = createExtremes(req.dataType, lowRes.length);
+            const { min, max } = accumulate(src, req.nx, req.ny, slices, lowRes, extremes);
             normalize(lowRes, req.nx, req.ny, slices);
-            const response: FillResponse = { id: req.id, lowRes, min, max };
+            const response: FillResponse = { id: req.id, lowRes, extremes, min, max };
+            const results = [lowRes.buffer, extremes.min.buffer, extremes.max.buffer];
             if (req.type === 'chunk' && req.returnBuffer) {
                 response.buffer = buffer;
-                post(response, [lowRes.buffer, buffer]);
+                post(response, [...results, buffer]);
             } else {
-                post(response, [lowRes.buffer]);
+                post(response, results);
             }
             return;
         }

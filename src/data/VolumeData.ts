@@ -1,5 +1,6 @@
 ﻿import type { VolumeMetadata, VoxelTypedArray, SliceData, ViewAxis } from '../types.js';
 import { downsample2xAsync, downsamplePow2 } from './downsample.js';
+import { volumeExtremes, type Extremes } from './extremes.js';
 
 /**
  * Core container for 3D volume data.
@@ -45,7 +46,8 @@ export class VolumeData {
     private resolveLoaded: () => void = () => {};
     private rejectLoaded: (err: unknown) => void = () => {};
 
-    constructor(data: VoxelTypedArray, metadata: VolumeMetadata) {
+    /** @param extremes for a downsampled volume: the source range behind each voxel, for the 3D projections. */
+    constructor(data: VoxelTypedArray, metadata: VolumeMetadata, readonly extremes: Extremes | null = null) {
         this.dimensions = metadata.dimensions;
         this.dataType = metadata.dataType;
         this.spacing = metadata.spacing || [1.0, 1.0, 1.0];
@@ -361,7 +363,8 @@ export class VolumeData {
                     this.spacing[2] * scale,
                 ],
                 dataType: 'float32'
-            }
+            },
+            await volumeExtremes(this.data, this.dimensions, scale),
         );
     }
 

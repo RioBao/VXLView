@@ -108,7 +108,8 @@ export class VolumeStore {
     }
 
     private estimateCachedVolumeBytes(volume: VolumeData): number {
-        return volume.data.byteLength;
+        const { data, extremes } = volume;
+        return data.byteLength + (extremes ? extremes.min.byteLength + extremes.max.byteLength : 0);
     }
 
     private removeCached3DVolume(resolution: ThreeDResolution): boolean {

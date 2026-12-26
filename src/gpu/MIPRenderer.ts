@@ -1,5 +1,5 @@
 import type { VolumeData } from '../data/VolumeData.js';
-import type { VoxelDataType } from '../types.js';
+import type { VoxelDataType, VoxelTypedArray } from '../types.js';
 import type { TFPreset } from './TransferFunction.js';
 import type { MipUploadPrep } from './mipUploadPrep.js';
 import MipUploadWorker from './mipUploadWorker.ts?worker';
@@ -44,6 +44,8 @@ export abstract class MIPRenderer {
     protected maskOverlayEnabled = false;
     protected maskOverlayOpacity = 0.4;
     protected hasVolume = false;
+    /** What is on the GPU; null without a volume or while an upload is running. */
+    protected uploaded: { volume: VolumeData; voxels: VoxelTypedArray } | null = null;
     private uploadSeq = 0;
 
     // Camera state
@@ -74,7 +76,7 @@ export abstract class MIPRenderer {
 
     protected abstract get isLost(): boolean;
 
-    /** Create the volume and brick textures. Throws if the GPU can't hold them. */
+    /** Create the volume and brick textures, replacing earlier ones. Throws if the GPU can't hold them. */
     protected abstract uploadTextures(dims: [number, number, number], prep: MipUploadPrep): void;
 
     /** Drop the currently uploaded 3D volume resources but keep renderer state alive. */
@@ -116,8 +118,14 @@ export abstract class MIPRenderer {
      */
     async uploadVolumeAsync(volume: VolumeData): Promise<boolean> {
         const seq = ++this.uploadSeq;
-        const prep = await this.runPrepWorker(volume);
-        if (this.isLost || seq !== this.uploadSeq) return false;
+        this.uploaded = null;
+        let voxels: VoxelTypedArray;
+        let prep: MipUploadPrep;
+        do { // again if the render mode changed meanwhile and needs other voxels
+            voxels = this.voxelsFor(volume);
+            prep = await this.runPrepWorker(voxels, volume.dimensions);
+            if (this.isLost || seq !== this.uploadSeq) return false;
+        } while (voxels !== this.voxelsFor(volume));
 
         [this.dimX, this.dimY, this.dimZ] = volume.dimensions;
         [this.spacingX, this.spacingY, this.spacingZ] = volume.spacing;
@@ -129,6 +137,7 @@ export abstract class MIPRenderer {
         try {
             this.uploadTextures(volume.dimensions, prep);
             this.hasVolume = true;
+            this.uploaded = { volume, voxels };
         } catch (error) {
             this.unloadVolume();
             throw error;
@@ -137,19 +146,41 @@ export abstract class MIPRenderer {
     }
 
     /**
+     * The voxels to draw: a downsampled volume projects the extremes of its
+     * source, because averages fade thin and small features.
+     */
+    private voxelsFor({ data, extremes }: VolumeData): VoxelTypedArray {
+        if (extremes && this.renderMode === RENDER_MODE.MIP) return extremes.max;
+        if (extremes && this.renderMode === RENDER_MODE.MinIP) return extremes.min;
+        return data;
+    }
+
+    /** After a mode change: replace the uploaded voxels if the mode draws others. */
+    private async updateVoxels(): Promise<void> {
+        const current = this.uploaded;
+        if (!current) return; // a running upload checks the mode itself
+        const voxels = this.voxelsFor(current.volume);
+        if (voxels === current.voxels) return;
+        const prep = await this.runPrepWorker(voxels, current.volume.dimensions);
+        if (this.isLost || this.uploaded !== current || voxels !== this.voxelsFor(current.volume)) return;
+        this.uploadTextures(current.volume.dimensions, prep);
+        this.uploaded = { volume: current.volume, voxels };
+        this.render();
+    }
+
+    /**
      * Run the fp16 + brick min/max prep on a Worker. Sends a copy of the
      * volume's native voxel buffer (so the original isn't detached) and
      * receives transferable result buffers. The copy stays in the source
      * dtype: widening uint16 to Float32 here would double peak memory.
      */
-    private runPrepWorker(volume: VolumeData): Promise<MipUploadPrep> {
+    private runPrepWorker(voxels: VoxelTypedArray, dims: [number, number, number]): Promise<MipUploadPrep> {
         return new Promise((resolve, reject) => {
             const worker = new MipUploadWorker();
 
-            const rawData = volume.data.slice().buffer as ArrayBuffer;
-            const dataType: VoxelDataType = volume.data instanceof Uint8Array ? 'uint8'
-                : volume.data instanceof Uint16Array ? 'uint16' : 'float32';
-            const dims = volume.dimensions;
+            const rawData = voxels.slice().buffer as ArrayBuffer;
+            const dataType: VoxelDataType = voxels instanceof Uint8Array ? 'uint8'
+                : voxels instanceof Uint16Array ? 'uint16' : 'float32';
 
             worker.onmessage = (e: MessageEvent<{ type: string; f16?: ArrayBuffer; brickF16?: ArrayBuffer; brickGrid?: [number, number, number]; message?: string }>) => {
                 const msg = e.data;
@@ -223,6 +254,7 @@ export abstract class MIPRenderer {
     /** Set render mode (0=MIP, 1=MinIP, 2=Average, 3=Compositing) */
     setRenderMode(mode: number): void {
         this.renderMode = mode === RENDER_MODE.Compositing && !this.supportsCompositing ? RENDER_MODE.MIP : mode;
+        this.updateVoxels().catch(error => console.error('3D upload for the new mode failed:', error));
     }
 
     /** Get current render mode */

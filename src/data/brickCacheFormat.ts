@@ -11,7 +11,7 @@ export const CACHE_BRICK = 32;
 /** OPFS directory holding one subdirectory per cached volume. */
 export const CACHE_DIR = 'volume-cache';
 /** Bump when the on-disk layout changes; older copies are then ignored. */
-export const CACHE_META_VERSION = 1;
+export const CACHE_META_VERSION = 2;
 
 /** Stored next to the bricks; a copy is only used when `complete` is true. */
 export interface CacheMeta {

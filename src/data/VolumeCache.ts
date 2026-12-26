@@ -106,12 +106,18 @@ export async function planBrickCache(file: File, metadata: VolumeMetadata): Prom
     if (!isBrickCacheEnabled()) return { mode: 'off', reason: 'turned off in settings' };
     try {
         const key = cacheKey(file, metadata);
-        const copies = await listCopies();
+        const root = await cacheRoot();
+        const copies: Awaited<ReturnType<typeof listCopies>> = [];
+        for (const copy of await listCopies()) {
+            const outdated = copy.meta && copy.meta.version !== CACHE_META_VERSION;
+            // Copies in an older layout are never read again.
+            if (outdated) await root.removeEntry(copy.key, { recursive: true }).catch(() => {});
+            else copies.push(copy);
+        }
         const mine = copies.find(c => c.key === key);
-        if (mine?.meta?.complete && mine.meta.version === CACHE_META_VERSION) return { mode: 'attach', key };
+        if (mine?.meta?.complete) return { mode: 'attach', key };
 
         const needed = brickCacheBytes(metadata) * 1.02 + 64 * 1024 * 1024; // + low-res copy and slack
-        const root = await cacheRoot();
         const estimate = await navigator.storage.estimate();
         const quota = (estimate.quota ?? 0) * (1 - QUOTA_HEADROOM);
         let usage = estimate.usage ?? 0;

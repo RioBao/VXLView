@@ -37,6 +37,8 @@ export class WebGLMIPRenderer extends MIPRenderer {
         const [bx, by, bz] = prep.brickGrid;
         while (gl.getError() !== gl.NO_ERROR) { /* drop errors from earlier calls */ }
 
+        gl.deleteTexture(this.volumeTexture);
+        gl.deleteTexture(this.brickTexture);
         this.volumeTexture = view.createTexture(VOLUME, gl.TEXTURE_3D, gl.LINEAR);
         gl.texImage3D(gl.TEXTURE_3D, 0, gl.R16F, nx, ny, nz, 0, gl.RED, gl.HALF_FLOAT, prep.f16);
         this.brickTexture = view.createTexture(BRICKS, gl.TEXTURE_3D);
@@ -52,6 +54,7 @@ export class WebGLMIPRenderer extends MIPRenderer {
         this.volumeTexture = null;
         this.brickTexture = null;
         this.hasVolume = false;
+        this.uploaded = null;
         this.clearLabelVolume();
     }
 

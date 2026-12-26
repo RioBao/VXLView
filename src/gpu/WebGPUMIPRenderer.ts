@@ -115,6 +115,8 @@ export class WebGPUMIPRenderer extends MIPRenderer {
         const { f16, brickF16, brickGrid } = prep;
         const [bgx, bgy, bgz] = brickGrid;
 
+        this.volumeTexture?.destroy();
+        this.brickTexture?.destroy();
         // Volume texture (r16float for predictable VRAM on very large datasets)
         this.volumeTexture = device.createTexture({
             size: [nx, ny, nz],
@@ -169,6 +171,7 @@ export class WebGPUMIPRenderer extends MIPRenderer {
         this.brickSampler = null;
         this.bindGroup = null;
         this.hasVolume = false;
+        this.uploaded = null;
         this.brickGridX = 0;
         this.brickGridY = 0;
         this.brickGridZ = 0;

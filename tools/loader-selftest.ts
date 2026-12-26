@@ -1,10 +1,12 @@
 /**
  * Loader self-test: builds small DICOM, NIfTI, RAW metadata and VXL inputs in
- * memory and checks the voxel size and grey values they load with.
+ * memory and checks the voxel size and grey values they load with, and the
+ * low-res copy made of large volumes.
  *
  *   npm run test:loaders
  */
 
+import { volumeExtremes, type Extremes } from '../src/data/extremes.js';
 import { setVoxelSize, voxelSpacing } from '../src/data/voxelSize.js';
 import type { VolumeData } from '../src/data/VolumeData.js';
 import { encodeVxlPrefix, parseVxl } from '../src/formats/vxl.js';
@@ -191,6 +193,37 @@ await test('VXL keeps an unknown voxel size, and an entered one', () => {
     const entered = reopen(metadata);
     return !entered.spacingUnknown && entered.spacing.every(v => v === 0.25) ? null : JSON.stringify(entered);
 });
+
+// ---- Low-res copy ----
+
+/** The fill worker, run in this thread. */
+const worker = globalThis as unknown as { self: { onmessage?: (e: { data: unknown }) => void; postMessage(res: unknown): void } };
+worker.self = { postMessage() {} };
+await import('../src/data/fillWorker.js');
+
+const TYPES = { uint8: Uint8Array, uint16: Uint16Array, float32: Float32Array };
+for (const dataType of ['uint8', 'uint16', 'float32'] as const) {
+    await test(`low-res copy of a ${dataType} volume`, async () => {
+        const [nx, ny, nz] = [13, 10, 7]; // no multiples of 4
+        const data = new TYPES[dataType](nx * ny * nz).map((_, i) => ((i * 7919) % 251) - (dataType === 'float32' ? 125 : 0));
+        const dims = [4, 3, 2];
+        const blocks = Array.from({ length: 4 * 3 * 2 }, (): number[] => []);
+        data.forEach((v, i) => {
+            const [x, y, z] = [i % nx, Math.floor(i / nx) % ny, Math.floor(i / (nx * ny))];
+            blocks[(x >> 2) + (y >> 2) * dims[0] + (z >> 2) * dims[0] * dims[1]].push(v);
+        });
+        const result = await new Promise<{ lowRes: Float32Array; extremes: Extremes; min: number; max: number }>((resolve) => {
+            worker.self.postMessage = res => resolve(res as never);
+            worker.self.onmessage!({ data: { type: 'chunk', id: 1, buffer: data.slice().buffer, dataType, nx, ny, slices: nz } });
+        });
+        for (const extremes of [result.extremes, await volumeExtremes(data, [nx, ny, nz], 4)]) {
+            if (blocks.some((b, i) => extremes.min[i] !== Math.min(...b) || extremes.max[i] !== Math.max(...b))) return 'wrong extremes';
+        }
+        if (blocks.some((b, i) => Math.abs(result.lowRes[i] - b.reduce((s, v) => s + v, 0) / b.length) > 1e-3)) return 'wrong averages';
+        const all = blocks.flat();
+        return result.min === Math.min(...all) && result.max === Math.max(...all) ? null : `range ${result.min}..${result.max}`;
+    });
+}
 
 console.log(failures ? `${failures} FAILED` : 'ALL OK');
 process.exit(failures ? 1 : 0);

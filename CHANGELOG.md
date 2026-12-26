@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Low and Mid 3D resolution keep thin wires, inclusions and small pores visible: maximum and minimum projections now use the brightest and darkest voxel of each block instead of the average. Features look up to one block thicker than they are.
+- Outdated stored copies of large files are removed automatically
+
 ## 1.0.0
 
 The first release of VXL View, a rewrite of the [CTViewer](https://github.com/RioBao/CTViewer) beta. Try it at [vxlview.com](https://vxlview.com).

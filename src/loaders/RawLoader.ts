@@ -4,6 +4,7 @@ import { StreamingVolumeData } from '../data/StreamingVolumeData.js';
 import type { LoadProgress } from './VolumeLoader.js';
 import { needsByteSwap, swapBytesInPlace } from '../data/byteOrder.js';
 import { parseMetadataFile } from './rawMetadata.js';
+import { allocateExtremes } from '../data/extremes.js';
 import FillWorker from '../data/fillWorker.ts?worker';
 import type { FillChunkRequest, FillResponse, FillSliceRequest } from '../data/fillWorker.js';
 
@@ -179,6 +180,7 @@ async function fillVolume(
             Math.floor(FILL_CHUNK_BYTES / sliceBytes / LOW_RES_SCALE) * LOW_RES_SCALE);
         const chunkCount = Math.ceil(nz / chunkSlices);
         const lowRes = new Float32Array(planeVoxels * Math.ceil(nz / LOW_RES_SCALE));
+        const extremes = allocateExtremes(dataType, lowRes.length);
         let min = Infinity;
         let max = -Infinity;
         const chunkRead = new Uint8Array(chunkCount);
@@ -197,7 +199,10 @@ async function fillVolume(
                 while (contiguous < chunkCount && chunkRead[contiguous]) contiguous++;
                 volume.advanceFill(Math.min(nz, contiguous * chunkSlices), chunksRead / chunkCount);
                 const res = await scan;
-                lowRes.set(res.lowRes, (z0 / LOW_RES_SCALE) * planeVoxels);
+                const offset = (z0 / LOW_RES_SCALE) * planeVoxels;
+                lowRes.set(res.lowRes, offset);
+                extremes.min.set(res.extremes.min, offset);
+                extremes.max.set(res.extremes.max, offset);
                 if (res.min < min) min = res.min;
                 if (res.max > max) max = res.max;
             }
@@ -211,7 +216,7 @@ async function fillVolume(
             spacing: [sx * LOW_RES_SCALE, sy * LOW_RES_SCALE, sz * LOW_RES_SCALE],
             min: range.min,
             max: range.max,
-        }));
+        }, extremes));
         volume.completeFill(range);
     } catch (err) {
         volume.failFill(err);

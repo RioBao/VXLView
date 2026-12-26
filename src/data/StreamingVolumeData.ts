@@ -2,6 +2,7 @@ import type { VolumeMetadata, VoxelDataType, VoxelTypedArray, SliceData, ViewAxi
 import { VolumeData } from './VolumeData.js';
 import { upscaleLowResSlice } from './upscaleLowRes.js';
 import { needsByteSwap, swapBytesInPlace } from './byteOrder.js';
+import { addSliceExtremes, allocateExtremes, createExtremes, type Extremes } from './extremes.js';
 import FillWorker from './fillWorker.ts?worker';
 import type { CacheRequest, CacheResponse, FillChunkRequest, FillResponse, FillSliceRequest } from './fillWorker.js';
 import { CACHE_BRICK, type CacheMeta } from './brickCacheFormat.js';
@@ -62,6 +63,29 @@ function typedArrayView(buf: ArrayBuffer, dt: VoxelDataType, byteOffset: number,
 /** Create a typed array view over an entire ArrayBuffer */
 function bufferToTypedArray(buf: ArrayBuffer, dt: VoxelDataType, count: number): VoxelTypedArray {
     return typedArrayView(buf, dt, 0, count);
+}
+
+/** The low-res volume as stored with the brick cache: averages, then block minima, then block maxima. */
+function packLowRes(average: Float32Array, { min, max }: Extremes): ArrayBuffer {
+    const out = new Uint8Array(average.byteLength + min.byteLength + max.byteLength);
+    let offset = 0;
+    for (const part of [average, min, max]) {
+        out.set(new Uint8Array(part.buffer, part.byteOffset, part.byteLength), offset);
+        offset += part.byteLength;
+    }
+    return out.buffer;
+}
+
+function unpackLowRes(buffer: ArrayBuffer, dataType: VoxelDataType): { average: Float32Array; extremes: Extremes } {
+    const bpe = bytesForType(dataType);
+    const voxels = buffer.byteLength / (4 + 2 * bpe);
+    return {
+        average: new Float32Array(buffer, 0, voxels),
+        extremes: {
+            min: typedArrayView(buffer, dataType, voxels * 4, voxels),
+            max: typedArrayView(buffer, dataType, voxels * (4 + bpe), voxels),
+        },
+    };
 }
 
 function rangeOf(values: VoxelTypedArray): { min: number; max: number } {
@@ -215,9 +239,11 @@ export class StreamingVolumeData {
     private scanBacklogWaiter: (() => void) | null = null;
     /** First full pass state; null once the exact low-res volume is built. */
     private firstPass: {
-        worker: FillWorkerClient;
+        /** Two scan alternate chunks: one can't keep up with a fast disk. */
+        workers: FillWorkerClient[];
         scans: Promise<void>[];
         lowRes: Float32Array;
+        extremes: Extremes;
         min: number;
         max: number;
     } | null = null;
@@ -276,14 +302,15 @@ export class StreamingVolumeData {
                 const range = metadata.min !== undefined && metadata.max !== undefined
                     ? { min: metadata.min, max: metadata.max }
                     : { min: meta.min, max: meta.max };
-                const lowRes = new VolumeData(new Float32Array(attached.lowRes), {
+                const { average, extremes } = unpackLowRes(attached.lowRes, metadata.dataType);
+                const lowRes = new VolumeData(average, {
                     ...metadata,
                     dimensions: meta.lowResDims,
                     dataType: 'float32',
                     spacing: [sx * LOW_RES_SCALE, sy * LOW_RES_SCALE, sz * LOW_RES_SCALE],
                     min: range.min,
                     max: range.max,
-                });
+                }, extremes);
                 const volume = new StreamingVolumeData(file, metadata, lowRes, range, worker, { attached: true });
                 const center = await centerRead;
                 volume.putXYCache(centerZ, { data: bufferToTypedArray(center, metadata.dataType, nx * ny), width: nx, height: ny });
@@ -328,8 +355,8 @@ export class StreamingVolumeData {
     private async buildPreview(plan: CachePlan, begin: Promise<CacheResponse> | null): Promise<void> {
         try {
             const file = this.file;
-            const worker = this.firstPass?.worker;
-            if (!file || !worker) return;
+            const workers = this.firstPass?.workers;
+            if (!file || !workers) return;
             const [nx, ny, nz] = this.dimensions;
             const step = Math.max(1, Math.ceil(nz / PREVIEW_SLICE_TARGET));
             const previewZ: number[] = [];
@@ -342,7 +369,7 @@ export class StreamingVolumeData {
                     const z = previewZ[i];
                     const buffer = await this.readBytes(file, z * this.sliceBytes, (z + 1) * this.sliceBytes);
                     if (this.disposed) return;
-                    planes[i] = await worker.send({ type: 'slice', buffer, dataType: this.dataType, nx, ny });
+                    planes[i] = await workers[i % workers.length].send({ type: 'slice', buffer, dataType: this.dataType, nx, ny });
                 }
             }));
             if (this.disposed) return;
@@ -426,10 +453,12 @@ export class StreamingVolumeData {
         this.chunkSlices = Math.max(CACHE_BRICK,
             Math.floor(READ_CHUNK_BYTES / this.sliceBytes / CACHE_BRICK) * CACHE_BRICK);
 
+        const lowResVoxels = Math.ceil(nx / LOW_RES_SCALE) * Math.ceil(ny / LOW_RES_SCALE) * Math.ceil(nz / LOW_RES_SCALE);
         this.firstPass = options.attached ? null : {
-            worker: new FillWorkerClient(),
+            workers: [new FillWorkerClient(), new FillWorkerClient()],
             scans: [],
-            lowRes: new Float32Array(Math.ceil(nx / LOW_RES_SCALE) * Math.ceil(ny / LOW_RES_SCALE) * Math.ceil(nz / LOW_RES_SCALE)),
+            lowRes: new Float32Array(lowResVoxels),
+            extremes: allocateExtremes(metadata.dataType, lowResVoxels),
             min: Infinity,
             max: -Infinity,
         };
@@ -697,7 +726,7 @@ export class StreamingVolumeData {
         this.onPreview3D = null;
         this.onPreviewReady = null;
         if (this.firstPass) {
-            this.firstPass.worker.terminate();
+            this.firstPass.workers.forEach(w => w.terminate());
             this.firstPass = null;
             this.rejectLoaded(new DOMException('Streaming volume disposed', 'AbortError'));
         }
@@ -943,11 +972,14 @@ export class StreamingVolumeData {
                     const chunkBytes = (z1 - z0) * this.sliceBytes;
                     this.scanBacklogBytes += chunkBytes;
                     // Scan worker first, then (with the buffer handed back) the cache worker.
-                    pass.scans.push(pass.worker.send({
+                    pass.scans.push(pass.workers[pass.scans.length % pass.workers.length].send({
                         type: 'chunk', buffer: parts.map(part => part.buffer), dataType: this.dataType, nx, ny, slices: z1 - z0,
                         returnBuffer: this.cacheState === 'building',
                     }).then(async (res) => {
-                        pass.lowRes.set(res.lowRes, (z0 / LOW_RES_SCALE) * planeVoxels);
+                        const offset = (z0 / LOW_RES_SCALE) * planeVoxels;
+                        pass.lowRes.set(res.lowRes, offset);
+                        pass.extremes.min.set(res.extremes.min, offset);
+                        pass.extremes.max.set(res.extremes.max, offset);
                         if (res.min < pass.min) pass.min = res.min;
                         if (res.max > pass.max) pass.max = res.max;
                         if (res.buffer && this.worker && this.cacheState === 'building') {
@@ -987,7 +1019,7 @@ export class StreamingVolumeData {
     /** The first pass can't complete (read error): stop it and report through whenLoaded(). */
     private failFirstPass(err: unknown): void {
         if (!this.firstPass) return;
-        this.firstPass.worker.terminate();
+        this.firstPass.workers.forEach(w => w.terminate());
         this.firstPass = null;
         this.worker?.terminate();
         this.worker = null;
@@ -1029,7 +1061,7 @@ export class StreamingVolumeData {
     private async finishFirstPass(pass: NonNullable<StreamingVolumeData['firstPass']>): Promise<void> {
         await Promise.all(pass.scans);
         if (this.disposed || this.firstPass !== pass) return;
-        pass.worker.terminate();
+        pass.workers.forEach(w => w.terminate());
         const [nx, ny, nz] = this.dimensions;
         const exact = this.metadata.min !== undefined && this.metadata.max !== undefined
             ? { min: this.metadata.min, max: this.metadata.max }
@@ -1043,7 +1075,7 @@ export class StreamingVolumeData {
             spacing: [this.spacing[0] * LOW_RES_SCALE, this.spacing[1] * LOW_RES_SCALE, this.spacing[2] * LOW_RES_SCALE],
             min: exact.min,
             max: exact.max,
-        });
+        }, pass.extremes);
         this.firstPass = null;
         this.preview3D = null;
         this.onPreview3D = null;
@@ -1051,7 +1083,7 @@ export class StreamingVolumeData {
         this.resolveLoaded();
 
         if (this.cacheState === 'building' && this.cacheMeta && this.worker) {
-            const lowResCopy = pass.lowRes.slice().buffer as ArrayBuffer;
+            const lowResCopy = packLowRes(pass.lowRes, pass.extremes);
             const meta: CacheMeta = {
                 ...this.cacheMeta,
                 lowResDims: this.lowRes.dimensions,
@@ -1111,6 +1143,7 @@ export class StreamingVolumeData {
         console.log(`Downsampling 3D: Creating ${dstNx}x${dstNy}x${dstNz} volume (scale=${scale})`);
 
         const enhancedData = new Float32Array(dstNx * dstNy * dstNz);
+        const extremes = createExtremes(this.dataType, enhancedData.length);
         const xA = new Int32Array(dstNx);
         const xB = new Int32Array(dstNx);
         const xN = new Int32Array(dstNx);
@@ -1157,6 +1190,7 @@ export class StreamingVolumeData {
                 const buffer = await this.readBytes(file, offset, offset + this.sliceBytes);
                 if (this.disposed) return null;
                 const srcSlice = bufferToTypedArray(buffer, this.dataType, nx * ny);
+                addSliceExtremes(extremes, dz * dstNx * dstNy, srcSlice, nx, ny, scale);
 
                 for (let dy = 0; dy < dstNy; dy++) {
                     const yFirst = yA[dy];
@@ -1205,7 +1239,8 @@ export class StreamingVolumeData {
                     this.spacing[2] * scale,
                 ],
                 dataType: 'float32'
-            }
+            },
+            extremes,
         );
     }
 }
