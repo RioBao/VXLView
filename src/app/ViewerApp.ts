@@ -1,7 +1,7 @@
 import { createGraphics } from '../gpu/graphics.js';
 import type { SliceRenderer } from '../gpu/SliceRenderer.js';
 import { RENDER_MODE, type MIPRenderer } from '../gpu/MIPRenderer.js';
-import { surfaceThreshold } from '../data/surfaceThreshold.js';
+import { materialLevels } from '../data/materialLevels.js';
 import { setVoxelSize } from '../data/voxelSize.js';
 import { UIState } from './UIState.js';
 import { FilePicker, groupFiles, type GroupResult } from './FilePicker.js';
@@ -367,8 +367,8 @@ export class ViewerApp {
     private loadingOverlay!: LoadingOverlay;
     /** ?vxl= load kicked off at the top of initialize() so network RTTs overlap GPU/UI init. */
     private pendingVxlLoad: { url: string; promise: Promise<NetworkVolumeData> } | null = null;
-    /** Volume to find the Surface threshold in when that view is first shown; null once it is set. */
-    private surfaceLevelSource: VolumeData | null = null;
+    /** Volume to find the material levels in when Surface or X-ray is first shown; null once done. */
+    private levelsSource: VolumeData | null = null;
     private overlayPanelState = new OverlayPanelStateController();
     private threeDControlsTimer: number | null = null;
     private zoomDockOpen = false;
@@ -1439,7 +1439,7 @@ export class ViewerApp {
         // Streaming volumes: upload the 4x downsampled MIP volume ("low")
         // Standard volumes: only upload full when dimensions and memory budget are safe.
         const mipVolume = volume.getMIPVolume();
-        this.surfaceLevelSource = mipVolume;
+        this.levelsSource = mipVolume;
         if (this.mipRenderer) {
             this.sync3DControls();
             // Returns true when the upload was kicked off (memory/limits check passed).
@@ -1880,7 +1880,7 @@ export class ViewerApp {
         this.cancelViewSnapshotAnimation();
         this.mask3D.cancelPendingSync();
         this.resolution3DVolumeToken = null;
-        this.surfaceLevelSource = null;
+        this.levelsSource = null;
         this.volumeStore.clear({ disposeStreaming: true, resetResolution: true });
         this.drawnSlices = { xy: null, xz: null, yz: null }; // releases the previous volume
         this.segmentationStore.clearMask();
@@ -2140,7 +2140,7 @@ export class ViewerApp {
             mip.uploadVolumeAsync(preview).then((applied) => {
                 if (!applied || !isCurrent() || volume.isLoadComplete) return;
                 preview3DShown = true;
-                this.surfaceLevelSource = preview;
+                this.levelsSource = preview;
                 this.sync3DControls();
                 mip.render();
             }).catch((err) => console.warn('3D preview upload failed (final 3D will still load):', err));
@@ -2486,7 +2486,7 @@ export class ViewerApp {
                 distance: mip?.distance ?? 0.75,
                 gamma: mip?.getGamma() ?? 1.0,
                 renderMode: mip?.getRenderMode() ?? 0,
-                surfaceLevel: this.surfaceLevelSource ? undefined : mip?.surfaceLevel,
+                surfaceLevel: this.levelsSource ? undefined : mip?.surfaceLevel,
             },
         };
     }
@@ -2584,8 +2584,8 @@ export class ViewerApp {
         if (!this.mipRenderer) return;
         this.mipRenderer.setRenderMode(renderMode);
         if (surfaceLevel !== undefined) {
+            this.findMaterialLevels();
             this.mipRenderer.surfaceLevel = surfaceLevel;
-            this.surfaceLevelSource = null;
         }
         this.sync3DControls();
     }
@@ -3724,6 +3724,13 @@ export class ViewerApp {
         return closed;
     }
 
+    private findMaterialLevels(): void {
+        if (!this.mipRenderer || !this.levelsSource) return;
+        this.mipRenderer.levels = materialLevels(this.levelsSource);
+        this.mipRenderer.surfaceLevel = this.mipRenderer.levels.surface;
+        this.levelsSource = null;
+    }
+
     /** Show the current 3D view in its menu and slider: a threshold for Surface, brightness for the others. */
     private sync3DControls(): void {
         const mip = this.mipRenderer;
@@ -3734,10 +3741,7 @@ export class ViewerApp {
         if (!mip || !viewSelect || !slider || !label || !valueText) return;
 
         const surface = mip.getRenderMode() === RENDER_MODE.Surface;
-        if (surface && this.surfaceLevelSource) {
-            mip.surfaceLevel = surfaceThreshold(this.surfaceLevelSource);
-            this.surfaceLevelSource = null;
-        }
+        if (surface || mip.getRenderMode() === RENDER_MODE.XRay) this.findMaterialLevels();
         viewSelect.value = String(mip.getRenderMode());
         slider.min = String(surface ? this.volume?.min ?? 0 : -3);
         slider.max = String(surface ? this.volume?.max ?? 1 : 3);
@@ -4009,7 +4013,7 @@ export class ViewerApp {
                 this.mipRenderer.resetCamera();
                 this.mipRenderer.gamma = 1.0;
                 this.mipRenderer.setRenderMode(RENDER_MODE.MIP);
-                this.surfaceLevelSource = this.volume.getMIPVolume();
+                this.levelsSource = this.volume.getMIPVolume();
                 this.sync3DControls();
             }
 

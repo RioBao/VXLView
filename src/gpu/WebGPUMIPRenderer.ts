@@ -38,7 +38,7 @@ export class WebGPUMIPRenderer extends MIPRenderer {
         const shaderModule = device.createShaderModule({ code: shaderSource });
 
         this.uniformBuffer = device.createBuffer({
-            size: 112,
+            size: 128,
             usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
         });
         this.volumeSampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });

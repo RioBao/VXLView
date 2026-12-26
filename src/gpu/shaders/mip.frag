@@ -22,6 +22,10 @@ layout(std140) uniform Uniforms {
     float mode;
     float maskEnabled;
     float maskOpacity;
+    float unused;
+    float background;
+    float material;
+    float density;
 };
 uniform bool hasLabels;
 uniform sampler3D volume;
@@ -33,7 +37,7 @@ out vec4 fragColor;
 
 const int MIP = 0;
 const int MINIP = 1;
-const int AVERAGE = 2;
+const int XRAY = 2;
 const int SURFACE = 3;
 const float BRICK = 8.0;
 const vec3 BACKGROUND = vec3(0.039, 0.051, 0.075);
@@ -116,7 +120,7 @@ void main() {
         vec2 brick = texelFetch(bricks, clamp(ivec3(p / BRICK), ivec3(0), lastBrick), 0).rg;
         bool useful = view == MIP ? brick.y > best && best < window.y
             : view == MINIP ? brick.x < best && best > window.x && brick.y >= window.x
-            : view == AVERAGE ? brick.y >= window.x
+            : view == XRAY ? brick.y > background
             : surface < 0.0 && brick.y >= surfaceLevel;
         if (!useful && !masked) {
             vec3 exits = ((floor(p / BRICK) + nextFace) * BRICK - p) / ray;
@@ -127,7 +131,9 @@ void main() {
         if (useful) {
             float value = sampleVolume(p);
             count += 1.0;
-            sum += value;
+            float above = max(value - background, 0.0);
+            float solid = min(above / (material - background), 1.0);
+            sum += above * solid * solid;
             best = view == MINIP ? min(best, value) : max(best, value);
             if (view == SURFACE && value >= surfaceLevel) {
                 surface = s;
@@ -158,8 +164,10 @@ void main() {
             }
             color = shadeSurface(start + ray * inside);
         }
+    } else if (view == XRAY) {
+        color = vec3(1.0 - exp(-1.3 * sum / (voxelsPerUnit * density * gamma)));
     } else if (count > 0.0) {
-        color = vec3(view == AVERAGE ? pow(windowed(sum / count), 0.5 * gamma) : pow(windowed(best), gamma));
+        color = vec3(pow(windowed(best), gamma));
     }
     fragColor = vec4(mix(color, overlay.rgb, overlay.a), 1.0);
 }

@@ -70,7 +70,7 @@ Files that don't state a voxel size (most TIFFs and images) are measured in voxe
 - Crosshair overlay with volume coordinate display
 
 ### 3D Rendering
-- Four views: a lit surface at an adjustable threshold, X-ray (average), brightest (MIP) and darkest (MinIP)
+- Four views: a lit surface at an adjustable threshold, X-ray (all material along the ray), brightest (MIP) and darkest (MinIP)
 - One slider per view: threshold for the surface, which starts at the material edges found in the scan, and brightness for the others
 - Stays fluid while you turn it: moving frames are drawn as sharp as the GPU allows, and the full picture follows when you stop
 - Orthographic projection with a trackball camera (drag to rotate, Dragonfly-style controls)

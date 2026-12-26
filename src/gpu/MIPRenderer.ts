@@ -1,3 +1,4 @@
+import type { MaterialLevels } from '../data/materialLevels.js';
 import type { VolumeData } from '../data/VolumeData.js';
 import type { VoxelDataType, VoxelTypedArray } from '../types.js';
 import type { MipUploadPrep } from './mipUploadPrep.js';
@@ -7,11 +8,11 @@ import { CameraOrientation } from './CameraOrientation.js';
 const DEFAULT_AZIMUTH = 30 * Math.PI / 180;
 const DEFAULT_ELEVATION = 20 * Math.PI / 180;
 
-/** What a ray shows. The numbers are stored in saved views; 3 was Compositing before Surface. */
+/** What a ray shows. The numbers are stored in saved views; 2 was a plain average, 3 Compositing. */
 export const RENDER_MODE = {
     MIP: 0,
     MinIP: 1,
-    Average: 2,
+    XRay: 2,
     Surface: 3,
 } as const;
 
@@ -25,7 +26,7 @@ const OVERHEAD_MS = 4;
 /** Wait this long after the last change before drawing the sharp frame. */
 const SHARPEN_DELAY_MS = 120;
 /** Floats in the shaders' uniform block, and where the canvas size sits in it. */
-const UNIFORM_FLOATS = 28;
+const UNIFORM_FLOATS = 32;
 const CANVAS_SIZE = 20;
 
 export function clamp01(value: number): number {
@@ -75,6 +76,8 @@ export abstract class MIPRenderer {
     gamma = 1.0;
     /** Grey value where the Surface mode finds material. */
     surfaceLevel = 0;
+    /** What the X-ray mode counts as material, and how much of it turns a pixel nearly white. */
+    levels: MaterialLevels = { surface: 1, background: 0, density: 1 };
 
     // Volume info
     protected dimX = 0;
@@ -193,6 +196,7 @@ export abstract class MIPRenderer {
             ...fwd, this.surfaceLevel,
             0, 0, this.displayMin, this.displayMax,
             this.renderMode, Number(this.maskOverlayEnabled), this.maskOverlayOpacity, 0,
+            this.levels.background, this.levels.surface, this.levels.density, 0,
         ]);
     }
 
@@ -234,7 +238,7 @@ export abstract class MIPRenderer {
 
     /**
      * The voxels to draw: a downsampled volume projects the extremes of its
-     * source, because averages fade thin and small features. Surface and Average need
+     * source, because averages fade thin and small features. Surface and X-ray need
      * the averages: extremes would thicken every wall.
      */
     private voxelsFor({ data, extremes }: VolumeData): VoxelTypedArray {
