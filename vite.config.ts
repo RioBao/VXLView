@@ -28,8 +28,8 @@ const CONTENT_TYPES: Record<string, string> = {
 };
 
 /**
- * Dev only: serve files from testdata/ (and .vxl from public/) at the app base,
- * with HTTP Range (206) support so VXL streaming works as it does from S3.
+ * Dev only: serve files from testdata/ (and .vxl and .gz from public/) at the app
+ * base, with HTTP Range (206) support so VXL streaming works as it does from S3.
  */
 function testDataPlugin(): Plugin {
     return {
@@ -55,9 +55,10 @@ function testDataPlugin(): Plugin {
                     return;
                 }
 
-                // testdata/ serves any file type; public/ only needs the .vxl Range handling.
+                // testdata/ serves any file type. From public/, .vxl needs the Range handling, and Vite
+                // would send .gz with "Content-Encoding: gzip", which makes the browser's fetch fail.
                 const roots = [TEST_DATA_DIR];
-                if (relativeUrlPath.toLowerCase().endsWith('.vxl')) roots.push(path.resolve(__dirname, 'public'));
+                if (/\.(vxl|gz)$/i.test(relativeUrlPath)) roots.push(path.resolve(__dirname, 'public'));
 
                 let filePath: string | null = null;
                 for (const root of roots) {
