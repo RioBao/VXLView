@@ -20,8 +20,10 @@ export interface ViewSnapshot {
         roll?: number;
         distance: number;
         gamma: number;
+        /** One of RENDER_MODE. */
         renderMode: number;
-        lightingEnabled: boolean;
+        /** Grey value of the Surface view; absent if it was never shown. */
+        surfaceLevel?: number;
     };
 }
 

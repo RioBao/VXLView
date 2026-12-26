@@ -22,7 +22,7 @@ A browser viewer for industrial CT volumes, built with WebGPU and vanilla TypeSc
 
 ## Run It Yourself
 
-Needs Node 22+ and a current browser. The viewer uses WebGPU, and falls back to WebGL 2 where WebGPU is missing; the 3D view then has no Compositing mode.
+Needs Node 22+ and a current browser. The viewer uses WebGPU, and falls back to WebGL 2 where WebGPU is missing.
 
 ```bash
 npm install
@@ -70,11 +70,11 @@ Files that don't state a voxel size (most TIFFs and images) are measured in voxe
 - Crosshair overlay with volume coordinate display
 
 ### 3D Rendering
-- GPU ray marching with four modes: maximum, minimum and average intensity, and compositing with colour presets and lighting (compositing needs WebGPU)
+- Four views: a lit surface at an adjustable threshold, X-ray (average), brightest (MIP) and darkest (MinIP)
+- One slider per view: threshold for the surface, which starts at the material edges found in the scan, and brightness for the others
+- Stays fluid while you turn it: moving frames are drawn as sharp as the GPU allows, and the full picture follows when you stop
 - Orthographic projection with a trackball camera (drag to rotate, Dragonfly-style controls)
-- Configurable quality (200 / 800 / 3200 ray steps)
 - Adjustable resolution scaling (0.25x, 0.5x, 1x)
-- Gamma correction slider
 
 ### Measuring, Segmentation and Notes
 - Ruler in mm, or in voxels when the file has no voxel size

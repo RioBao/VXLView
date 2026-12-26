@@ -72,7 +72,8 @@ function toFloat16(src: VoxelTypedArray): Uint16Array {
 /**
  * Build a per-brick min/max grid as fp16 pairs (one (min,max) per B³ brick),
  * stored as a flat Uint16Array of length 2 × bgx × bgy × bgz suitable for an
- * `rg16float` 3D texture.
+ * `rg16float` 3D texture. Each brick includes the voxels next to it, which
+ * blend into samples near its edge, so the range holds for every sample.
  */
 function buildBrickMinMaxF16(
     voxels: VoxelTypedArray,
@@ -86,14 +87,14 @@ function buildBrickMinMaxF16(
     const out = new Uint16Array(bgx * bgy * bgz * 2);
 
     for (let bz = 0; bz < bgz; bz++) {
-        const z0 = bz * B;
-        const z1 = Math.min(z0 + B, nz);
+        const z0 = Math.max(0, bz * B - 1);
+        const z1 = Math.min(bz * B + B + 1, nz);
         for (let by = 0; by < bgy; by++) {
-            const y0 = by * B;
-            const y1 = Math.min(y0 + B, ny);
+            const y0 = Math.max(0, by * B - 1);
+            const y1 = Math.min(by * B + B + 1, ny);
             for (let bx = 0; bx < bgx; bx++) {
-                const x0 = bx * B;
-                const x1 = Math.min(x0 + B, nx);
+                const x0 = Math.max(0, bx * B - 1);
+                const x1 = Math.min(bx * B + B + 1, nx);
                 let bMin = Infinity;
                 let bMax = -Infinity;
                 for (let z = z0; z < z1; z++) {

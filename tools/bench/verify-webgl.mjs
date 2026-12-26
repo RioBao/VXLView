@@ -1,8 +1,8 @@
 /**
  * Checks that the WebGL fallback draws the same pictures as WebGPU: opens a
  * local file in both, goes through the 3D modes, segmentation and rotation,
- * and compares each view. The 3D views may differ slightly, because the WebGL
- * shader uses a simpler sampling step.
+ * and compares each view. The surface may differ slightly, because the WebGL
+ * shader doesn't darken gaps.
  *
  *   npm run build
  *   node tools/bench/verify-webgl.mjs <raw> <metadata> [--out=<dir>]
@@ -27,7 +27,7 @@ const chromePath = process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Ap
 
 const VIEWS = ['canvasXY', 'canvasXZ', 'canvasYZ', 'canvas3D'];
 /** Largest accepted mean difference per pixel, in grey levels of 255. */
-const LIMIT = { canvasXY: 0.1, canvasXZ: 0.1, canvasYZ: 0.1, canvas3D: 1 };
+const LIMIT = { canvasXY: 0.1, canvasXZ: 0.1, canvasYZ: 0.1, canvas3D: 0.1, 'surface/canvas3D': 1 };
 
 const select = (page, selector, value) => page.$eval(selector, (el, v) => {
     el.value = v;
@@ -40,6 +40,7 @@ const STEPS = {
     mip: async () => {},
     minip: page => select(page, '#renderModeSelect', '1'),
     average: page => select(page, '#renderModeSelect', '2'),
+    surface: page => select(page, '#renderModeSelect', '3'),
     threshold: async (page) => {
         await select(page, '#renderModeSelect', '0');
         await page.keyboard.press('s');
@@ -137,7 +138,7 @@ const [webgpu, webgl] = await Promise.all([run(false), run(true)]);
 const diffs = await compare(Object.keys(webgpu.shots).map(name => [name, webgpu.shots[name], webgl.shots[name]]));
 let ok = true;
 for (const [name, diff] of Object.entries(diffs)) {
-    const pass = diff <= LIMIT[name.split('/')[1]];
+    const pass = diff <= (LIMIT[name] ?? LIMIT[name.split('/')[1]]);
     ok &&= pass;
     console.log(`${pass ? 'ok  ' : 'FAIL'} ${name.padEnd(22)} mean difference ${diff.toFixed(3)}`);
 }

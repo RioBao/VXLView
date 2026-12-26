@@ -9,22 +9,19 @@ const BRICKS = 1;
 const LABELS = 2;
 const PALETTE = 3;
 
-/**
- * Ray marches the volume with WebGL 2, for browsers without WebGPU. Kept
- * simple: projection modes and the mask overlay, no compositing or lighting.
- */
+/** Ray marches the volume with WebGL 2, for browsers without WebGPU. */
 export class WebGLMIPRenderer extends MIPRenderer {
-    readonly supportsCompositing = false;
     private readonly view: WebGLView;
     private volumeTexture: WebGLTexture | null = null;
     private brickTexture: WebGLTexture | null = null;
     private labelTexture: WebGLTexture | null = null;
-    private frameCount = 0;
 
     constructor(canvas: HTMLCanvasElement, onLost: (message: string) => void) {
-        super();
+        super(canvas);
         this.view = new WebGLView(canvas, shaderSource, ['volume', 'bricks', 'labels', 'maskPalette'], onLost);
         this.view.createTexture(PALETTE, this.view.gl.TEXTURE_2D);
+        const { gl } = this.view;
+        gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, gl.createBuffer()); // the shader's Uniforms block
     }
 
     protected get isLost(): boolean {
@@ -44,6 +41,7 @@ export class WebGLMIPRenderer extends MIPRenderer {
         this.brickTexture = view.createTexture(BRICKS, gl.TEXTURE_3D);
         gl.texImage3D(gl.TEXTURE_3D, 0, gl.RG16F, bx, by, bz, 0, gl.RG, gl.HALF_FLOAT, prep.brickF16);
 
+        this.contentChanged = true;
         const error = gl.getError();
         if (error !== gl.NO_ERROR) throw new Error(`WebGL volume upload failed (error ${error})`);
     }
@@ -62,6 +60,7 @@ export class WebGLMIPRenderer extends MIPRenderer {
         const { gl } = this.view;
         gl.activeTexture(gl.TEXTURE0 + PALETTE);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 256, 1, 0, gl.RGBA, gl.FLOAT, palette);
+        this.contentChanged = true;
     }
 
     uploadLabelVolume(labels: Uint8Array, [nx, ny, nz]: [number, number, number]): void {
@@ -85,34 +84,30 @@ export class WebGLMIPRenderer extends MIPRenderer {
         gl.texSubImage3D(gl.TEXTURE_3D, 0, x, y, z, w, h, d, gl.RED_INTEGER, gl.UNSIGNED_BYTE, labels, x + nx * (y + ny * z));
         gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
         gl.pixelStorei(gl.UNPACK_IMAGE_HEIGHT, 0);
+        this.contentChanged = true;
         return true;
     }
 
     clearLabelVolume(): void {
         this.view.gl.deleteTexture(this.labelTexture);
         this.labelTexture = null;
+        this.contentChanged = true;
     }
 
-    render(): void {
-        const { view, orientation } = this;
-        const { gl } = view;
-        const { width, height } = gl.canvas;
-        if (!this.hasVolume || view.isLost || width <= 0 || height <= 0) return;
+    protected drawFrame(uniforms: Float32Array): void {
+        const { gl } = this.view;
+        gl.bufferData(gl.UNIFORM_BUFFER, uniforms, gl.DYNAMIC_DRAW);
+        gl.uniform1i(this.view.uniform('hasLabels'), Number(this.labelTexture !== null));
+        this.view.draw();
+    }
 
-        gl.uniform2f(view.uniform('canvasSize'), width, height);
-        gl.uniformMatrix3fv(view.uniform('camera'), false, [...orientation.right, ...orientation.up, ...orientation.fwd]);
-        gl.uniform1f(view.uniform('viewScale'), this.distance);
-        gl.uniform2f(view.uniform('pan'), this.panX, this.panY);
-        gl.uniform2f(view.uniform('window'), this.displayMin, this.displayMax);
-        gl.uniform1f(view.uniform('gamma'), this.gamma);
-        gl.uniform3f(view.uniform('dims'), this.dimX, this.dimY, this.dimZ);
-        gl.uniform3f(view.uniform('spacing'), this.spacingX, this.spacingY, this.spacingZ);
-        gl.uniform1i(view.uniform('numSteps'), this.numSteps);
-        gl.uniform1i(view.uniform('renderMode'), this.renderMode);
-        gl.uniform1f(view.uniform('frame'), ++this.frameCount);
-        gl.uniform1i(view.uniform('maskEnabled'), Number(this.maskOverlayEnabled && this.labelTexture !== null));
-        gl.uniform1f(view.uniform('maskOpacity'), this.maskOverlayOpacity);
-        view.draw();
+    protected async frameDone(): Promise<void> {
+        const { gl } = this.view;
+        const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        if (!fence) return;
+        gl.flush();
+        while (gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) await new Promise(resolve => setTimeout(resolve, 2));
+        gl.deleteSync(fence);
     }
 
     clear(): void {

@@ -1,7 +1,7 @@
 import { createGraphics } from '../gpu/graphics.js';
 import type { SliceRenderer } from '../gpu/SliceRenderer.js';
 import { RENDER_MODE, type MIPRenderer } from '../gpu/MIPRenderer.js';
-import { TF_PRESETS } from '../gpu/TransferFunction.js';
+import { surfaceThreshold } from '../data/surfaceThreshold.js';
 import { setVoxelSize } from '../data/voxelSize.js';
 import { UIState } from './UIState.js';
 import { FilePicker, groupFiles, type GroupResult } from './FilePicker.js';
@@ -42,7 +42,6 @@ import { BrickCacheSettings } from './BrickCacheSettings.js';
 
 const DEG = Math.PI / 180;
 const AXES: ViewAxis[] = ['xy', 'xz', 'yz'];
-type QualityPreset = 'low' | 'medium' | 'high';
 const BRICK_SIZE = 8;
 const MAX_SAFE_3D_UPLOAD_BYTES = 384 * 1024 * 1024; // 384 MB conservative budget
 const THRESHOLD_AUTO_SAMPLE_CAP = 65_536;
@@ -368,9 +367,8 @@ export class ViewerApp {
     private loadingOverlay!: LoadingOverlay;
     /** ?vxl= load kicked off at the top of initialize() so network RTTs overlap GPU/UI init. */
     private pendingVxlLoad: { url: string; promise: Promise<NetworkVolumeData> } | null = null;
-    private preferred3DQuality: QualityPreset = 'low';
-    private interactionQualityActive = false;
-    private interactionQualityTimer: number | null = null;
+    /** Volume to find the Surface threshold in when that view is first shown; null once it is set. */
+    private surfaceLevelSource: VolumeData | null = null;
     private overlayPanelState = new OverlayPanelStateController();
     private threeDControlsTimer: number | null = null;
     private zoomDockOpen = false;
@@ -1441,7 +1439,9 @@ export class ViewerApp {
         // Streaming volumes: upload the 4x downsampled MIP volume ("low")
         // Standard volumes: only upload full when dimensions and memory budget are safe.
         const mipVolume = volume.getMIPVolume();
+        this.surfaceLevelSource = mipVolume;
         if (this.mipRenderer) {
+            this.sync3DControls();
             // Returns true when the upload was kicked off (memory/limits check passed).
             // The actual fp16 + brick scan + GPU upload runs in a Worker and finishes async.
             const uploadOrDisable = (vol: VolumeData, resolution: 'low' | 'mid' | 'full'): boolean => {
@@ -1607,6 +1607,8 @@ export class ViewerApp {
             this.current3DResolution = 'full';
         }
         select.value = this.current3DResolution;
+        const row = document.getElementById('resolution3DRow');
+        if (row) row.hidden = [lowOption, midOption, fullOption].filter(option => !option.disabled).length < 2;
         if (lowOption.disabled && midOption.disabled && fullOption.disabled) {
             this.set3DStatusText('3D disabled: memory budget exceeded');
         } else if (document.getElementById('resolution3DStatus')?.textContent === '3D disabled: memory budget exceeded') {
@@ -1878,6 +1880,7 @@ export class ViewerApp {
         this.cancelViewSnapshotAnimation();
         this.mask3D.cancelPendingSync();
         this.resolution3DVolumeToken = null;
+        this.surfaceLevelSource = null;
         this.volumeStore.clear({ disposeStreaming: true, resetResolution: true });
         this.drawnSlices = { xy: null, xz: null, yz: null }; // releases the previous volume
         this.segmentationStore.clearMask();
@@ -2137,6 +2140,8 @@ export class ViewerApp {
             mip.uploadVolumeAsync(preview).then((applied) => {
                 if (!applied || !isCurrent() || volume.isLoadComplete) return;
                 preview3DShown = true;
+                this.surfaceLevelSource = preview;
+                this.sync3DControls();
                 mip.render();
             }).catch((err) => console.warn('3D preview upload failed (final 3D will still load):', err));
         };
@@ -2481,7 +2486,7 @@ export class ViewerApp {
                 distance: mip?.distance ?? 0.75,
                 gamma: mip?.getGamma() ?? 1.0,
                 renderMode: mip?.getRenderMode() ?? 0,
-                lightingEnabled: mip?.getLightingEnabled() ?? true,
+                surfaceLevel: this.surfaceLevelSource ? undefined : mip?.surfaceLevel,
             },
         };
     }
@@ -2565,23 +2570,24 @@ export class ViewerApp {
             this.mipRenderer.setTurntable(state.mip.azimuth, state.mip.elevation, state.mip.roll);
             this.mipRenderer.distance = state.mip.distance;
             this.mipRenderer.gamma = state.mip.gamma;
-            this.mipRenderer.setRenderMode(state.mip.renderMode);
-            this.mipRenderer.setLightingEnabled(state.mip.lightingEnabled);
-            // Sync DOM controls
-            const gammaSlider = document.getElementById('gamma3DSlider') as HTMLInputElement | null;
-            const gammaValue = document.getElementById('gamma3DValue');
-            if (gammaSlider) gammaSlider.value = String(state.mip.gamma);
-            if (gammaValue) gammaValue.textContent = state.mip.gamma.toFixed(1);
-            const renderModeSelect = document.getElementById('renderModeSelect') as HTMLSelectElement | null;
-            if (renderModeSelect) renderModeSelect.value = String(this.mipRenderer.getRenderMode());
-            const lightingToggle = document.getElementById('lightingToggle') as HTMLInputElement | null;
-            if (lightingToggle) lightingToggle.checked = state.mip.lightingEnabled;
+            this.apply3DView(state.mip.renderMode, state.mip.surfaceLevel);
         }
 
         this.updateCrosshairs();
         this.updateSliceIndicators();
         this.updatePixelInfo();
         this.scheduleRender();
+    }
+
+    /** Show a saved 3D view. Views saved before Surface existed have no level for it. */
+    private apply3DView(renderMode: number, surfaceLevel?: number): void {
+        if (!this.mipRenderer) return;
+        this.mipRenderer.setRenderMode(renderMode);
+        if (surfaceLevel !== undefined) {
+            this.mipRenderer.surfaceLevel = surfaceLevel;
+            this.surfaceLevelSource = null;
+        }
+        this.sync3DControls();
     }
 
     private cancelViewSnapshotAnimation(): void {
@@ -2615,18 +2621,7 @@ export class ViewerApp {
         const rollDelta = state.mip.roll === undefined ? 0 : shortestAngleDeltaRad(startRoll, state.mip.roll);
         const durationMs = this.getViewSnapshotDurationMs(baseDurationMs, start, targetSlices, targetCrosshair, dims);
 
-        if (this.mipRenderer) {
-            if (start.mip.renderMode !== state.mip.renderMode) {
-                this.mipRenderer.setRenderMode(state.mip.renderMode);
-                const renderModeSelect = document.getElementById('renderModeSelect') as HTMLSelectElement | null;
-                if (renderModeSelect) renderModeSelect.value = String(this.mipRenderer.getRenderMode());
-            }
-            if (start.mip.lightingEnabled !== state.mip.lightingEnabled) {
-                this.mipRenderer.setLightingEnabled(state.mip.lightingEnabled);
-                const lightingToggle = document.getElementById('lightingToggle') as HTMLInputElement | null;
-                if (lightingToggle) lightingToggle.checked = state.mip.lightingEnabled;
-            }
-        }
+        this.apply3DView(state.mip.renderMode, state.mip.surfaceLevel);
 
         this.viewSnapshotTransition.run({
             durationMs,
@@ -2986,13 +2981,11 @@ export class ViewerApp {
                 e.preventDefault();
                 if (e.button === 1 && this.mipRenderer && this.volume && !dragging) {
                     wheelZoomLastY = e.clientY;
-                    this.begin3DInteractionQuality();
                 }
                 return;
             }
             if (!this.mipRenderer || !this.volume || wheelZoomLastY !== null) return;
             dragging = true;
-            this.begin3DInteractionQuality();
             lastX = e.clientX;
             lastY = e.clientY;
             canvas.style.cursor = 'grabbing';
@@ -3001,7 +2994,6 @@ export class ViewerApp {
         const endWheelZoom = (): void => {
             if (wheelZoomLastY === null) return;
             wheelZoomLastY = null;
-            this.end3DInteractionQuality();
         };
 
         window.addEventListener('mousemove', (e) => {
@@ -3076,21 +3068,18 @@ export class ViewerApp {
             if (dragging && e.button === 0) {
                 dragging = false;
                 canvas.style.cursor = 'grab';
-                this.end3DInteractionQuality();
             }
         }, { signal: this.globalAbort.signal });
 
         canvas.addEventListener('wheel', (e) => {
             if (!this.mipRenderer || !this.volume) return;
             e.preventDefault();
-            this.begin3DInteractionQuality();
 
             const delta = e.deltaY > 0 ? -0.1 : 0.1;
             this.mipRenderer.distance = Math.max(0.3, Math.min(5.0,
                 this.mipRenderer.distance + delta));
 
             this.mipRenderer.render();
-            this.end3DInteractionQuality();
         }, { passive: false });
 
         // Double-click: maximize 3D view
@@ -3127,84 +3116,24 @@ export class ViewerApp {
             });
         }
 
-        // Quality select
-        const qualitySelect = document.getElementById('quality3DSelect') as HTMLSelectElement | null;
-        if (qualitySelect) {
-            this.preferred3DQuality = qualitySelect.value as QualityPreset;
-            this.addManagedEventListener(qualitySelect, 'change', () => {
-                this.preferred3DQuality = qualitySelect.value as QualityPreset;
-                if (this.mipRenderer && !this.interactionQualityActive) {
-                    this.mipRenderer.setQuality(this.preferred3DQuality);
-                    this.mipRenderer.render();
-                }
+        // What the 3D view shows, and the one setting of that view
+        const viewSelect = document.getElementById('renderModeSelect') as HTMLSelectElement | null;
+        if (viewSelect) {
+            this.addManagedEventListener(viewSelect, 'change', () => {
+                this.mipRenderer?.setRenderMode(Number(viewSelect.value));
+                this.sync3DControls();
+                this.mipRenderer?.render();
             });
         }
-
-        // Gamma slider
-        const gammaSlider = document.getElementById('gamma3DSlider') as HTMLInputElement | null;
-        const gammaValue = document.getElementById('gamma3DValue');
-        if (gammaSlider) {
-            this.addManagedEventListener(gammaSlider, 'input', () => {
-                const val = parseFloat(gammaSlider.value);
-                if (this.mipRenderer) {
-                    this.mipRenderer.gamma = val;
-                    this.mipRenderer.render();
-                }
-                if (gammaValue) gammaValue.textContent = val.toFixed(1);
-            });
-        }
-
-        // Render mode select
-        const renderModeSelect = document.getElementById('renderModeSelect') as HTMLSelectElement | null;
-        const tfPresetGroup = document.getElementById('tfPresetGroup');
-        const lightingGroup = document.getElementById('lightingGroup');
-        const tfPresetSelect = document.getElementById('tfPresetSelect') as HTMLSelectElement | null;
-
-        // Populate TF preset dropdown
-        if (tfPresetSelect) {
-            for (const preset of TF_PRESETS) {
-                const opt = document.createElement('option');
-                opt.value = preset.name;
-                opt.textContent = preset.name;
-                tfPresetSelect.appendChild(opt);
-            }
-            this.addManagedEventListener(tfPresetSelect, 'change', () => {
-                const preset = TF_PRESETS.find(p => p.name === tfPresetSelect.value);
-                if (preset && this.mipRenderer) {
-                    this.mipRenderer.setTransferFunction(preset);
-                    this.mipRenderer.render();
-                }
-            });
-        }
-
-        if (renderModeSelect) {
-            if (!this.mipRenderer?.supportsCompositing) {
-                renderModeSelect.querySelector(`option[value="${RENDER_MODE.Compositing}"]`)?.remove();
-            }
-            this.addManagedEventListener(renderModeSelect, 'change', () => {
-                const mode = parseInt(renderModeSelect.value, 10);
-                if (this.mipRenderer) {
-                    this.mipRenderer.setRenderMode(mode);
-                    this.mipRenderer.render();
-                }
-                const isCompositing = mode === RENDER_MODE.Compositing;
-                if (tfPresetGroup) tfPresetGroup.style.display = isCompositing ? '' : 'none';
-                if (lightingGroup) lightingGroup.style.display = isCompositing ? '' : 'none';
-                // Sync lighting state when switching to compositing
-                if (isCompositing && this.mipRenderer && lightingToggle) {
-                    this.mipRenderer.setLightingEnabled(lightingToggle.checked);
-                }
-            });
-        }
-
-        // Lighting toggle
-        const lightingToggle = document.getElementById('lightingToggle') as HTMLInputElement | null;
-        if (lightingToggle) {
-            this.addManagedEventListener(lightingToggle, 'change', () => {
-                if (this.mipRenderer) {
-                    this.mipRenderer.setLightingEnabled(lightingToggle.checked);
-                    this.mipRenderer.render();
-                }
+        const slider = document.getElementById('view3DSlider') as HTMLInputElement | null;
+        if (slider) {
+            this.addManagedEventListener(slider, 'input', () => {
+                const mip = this.mipRenderer;
+                if (!mip) return;
+                if (mip.getRenderMode() === RENDER_MODE.Surface) mip.surfaceLevel = Number(slider.value);
+                else mip.gamma = 2 ** -Number(slider.value);
+                this.sync3DControls();
+                mip.render();
             });
         }
 
@@ -3795,8 +3724,31 @@ export class ViewerApp {
         return closed;
     }
 
+    /** Show the current 3D view in its menu and slider: a threshold for Surface, brightness for the others. */
+    private sync3DControls(): void {
+        const mip = this.mipRenderer;
+        const viewSelect = document.getElementById('renderModeSelect') as HTMLSelectElement | null;
+        const slider = document.getElementById('view3DSlider') as HTMLInputElement | null;
+        const label = document.getElementById('view3DSliderLabel');
+        const valueText = document.getElementById('view3DSliderValue');
+        if (!mip || !viewSelect || !slider || !label || !valueText) return;
+
+        const surface = mip.getRenderMode() === RENDER_MODE.Surface;
+        if (surface && this.surfaceLevelSource) {
+            mip.surfaceLevel = surfaceThreshold(this.surfaceLevelSource);
+            this.surfaceLevelSource = null;
+        }
+        viewSelect.value = String(mip.getRenderMode());
+        slider.min = String(surface ? this.volume?.min ?? 0 : -3);
+        slider.max = String(surface ? this.volume?.max ?? 1 : 3);
+        slider.value = String(surface ? mip.surfaceLevel : -Math.log2(mip.gamma));
+        label.textContent = surface ? 'Threshold' : 'Brightness';
+        valueText.textContent = formatNumeric(Number(Number(slider.value).toPrecision(3)));
+        this.update3DStatusChip();
+    }
+
     private update3DStatusChip(): void {
-        if (!this.resolutionChipText) return;
+        if (!this.resolutionChipText || !this.volume) return;
 
         let label = '--';
         let dimsText = '--';
@@ -3820,7 +3772,8 @@ export class ViewerApp {
             dimsText = `${nx}x${ny}x${nz}`;
         }
 
-        this.resolutionChipText.textContent = `Resolution: ${label} - ${dimsText}`;
+        const view = document.querySelector('#renderModeSelect option:checked')?.textContent ?? '3D';
+        this.resolutionChipText.textContent = `${view} · ${label} ${dimsText}`;
         if (this.viewport3DChip) {
             const lowOrMid = label.toLowerCase() === 'low' || label.toLowerCase() === 'mid';
             this.viewport3DChip.classList.toggle('alert', lowOrMid);
@@ -4056,24 +4009,9 @@ export class ViewerApp {
                 this.mipRenderer.resetCamera();
                 this.mipRenderer.gamma = 1.0;
                 this.mipRenderer.setRenderMode(RENDER_MODE.MIP);
-                this.mipRenderer.setLightingEnabled(true);
+                this.surfaceLevelSource = this.volume.getMIPVolume();
+                this.sync3DControls();
             }
-
-            // Reset gamma slider
-            const gammaSlider = document.getElementById('gamma3DSlider') as HTMLInputElement | null;
-            const gammaValue = document.getElementById('gamma3DValue');
-            if (gammaSlider) gammaSlider.value = '1';
-            if (gammaValue) gammaValue.textContent = '1.0';
-
-            // Reset render mode dropdown
-            const renderModeSelect = document.getElementById('renderModeSelect') as HTMLSelectElement | null;
-            if (renderModeSelect) renderModeSelect.value = '0';
-            const tfPresetGroup = document.getElementById('tfPresetGroup');
-            const lightingGroup = document.getElementById('lightingGroup');
-            const lightingToggle = document.getElementById('lightingToggle') as HTMLInputElement | null;
-            if (tfPresetGroup) tfPresetGroup.style.display = 'none';
-            if (lightingGroup) lightingGroup.style.display = 'none';
-            if (lightingToggle) lightingToggle.checked = true;
 
             // Reset histogram
             this.histogram.draw();
@@ -4122,34 +4060,6 @@ export class ViewerApp {
         this.renderAll();
     }
 
-    private begin3DInteractionQuality(): void {
-        if (!this.mipRenderer) return;
-        if (this.interactionQualityTimer != null) {
-            clearTimeout(this.interactionQualityTimer);
-            this.interactionQualityTimer = null;
-        }
-        if (!this.interactionQualityActive && this.preferred3DQuality !== 'low') {
-            this.interactionQualityActive = true;
-            this.mipRenderer.setQuality('low');
-        }
-    }
-
-    private end3DInteractionQuality(): void {
-        if (!this.mipRenderer) return;
-        if (this.interactionQualityTimer != null) {
-            clearTimeout(this.interactionQualityTimer);
-        }
-        this.interactionQualityTimer = window.setTimeout(() => {
-            this.interactionQualityTimer = null;
-            if (!this.mipRenderer) return;
-            if (this.interactionQualityActive) {
-                this.interactionQualityActive = false;
-                this.mipRenderer.setQuality(this.preferred3DQuality);
-                this.mipRenderer.render();
-            }
-        }, 180);
-    }
-
     // ================================================================
     // Resize
     // ================================================================
@@ -4166,8 +4076,7 @@ export class ViewerApp {
                         const dpr = Math.min(window.devicePixelRatio || 1, 2);
                         const size = Math.min(width, height);
                         const targetSize = Math.max(1, Math.min(Math.floor(size * dpr), 2048));
-                        canvas.width = targetSize;
-                        canvas.height = targetSize;
+                        this.mipRenderer?.resize(targetSize);
                     } else {
                         const dpr = window.devicePixelRatio || 1;
                         canvas.width = Math.max(1, Math.floor(width * dpr));

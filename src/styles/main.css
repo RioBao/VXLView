@@ -1743,6 +1743,11 @@ button.active {
     background: #0a0d13;
 }
 
+/* Drawn smaller while moving; stretch it smoothly. */
+#canvas3D {
+    image-rendering: auto;
+}
+
 .viewport-label,
 .lowres-indicator {
     position: absolute;

@@ -1,6 +1,5 @@
 import type { VolumeData } from '../data/VolumeData.js';
 import type { VoxelDataType, VoxelTypedArray } from '../types.js';
-import type { TFPreset } from './TransferFunction.js';
 import type { MipUploadPrep } from './mipUploadPrep.js';
 import MipUploadWorker from './mipUploadWorker.ts?worker';
 import { CameraOrientation } from './CameraOrientation.js';
@@ -8,24 +7,26 @@ import { CameraOrientation } from './CameraOrientation.js';
 const DEFAULT_AZIMUTH = 30 * Math.PI / 180;
 const DEFAULT_ELEVATION = 20 * Math.PI / 180;
 
-/** Quality presets matching the old viewer */
-export interface MIPQuality {
-    numSteps: number;
-}
-
-export const MIP_QUALITY: Record<string, MIPQuality> = {
-    low: { numSteps: 200 },
-    medium: { numSteps: 800 },
-    high: { numSteps: 1600 },
-};
-
-/** Render mode constants */
+/** What a ray shows. The numbers are stored in saved views; 3 was Compositing before Surface. */
 export const RENDER_MODE = {
     MIP: 0,
     MinIP: 1,
     Average: 2,
-    Compositing: 3,
+    Surface: 3,
 } as const;
+
+/** Canvas sizes to draw at, as a share of the full size. */
+const SCALES = [1, 0.7, 0.5, 0.35, 0.25];
+/** Longest frame while the view changes, and once it rests. The second also keeps slow GPUs from hanging. */
+const MOVING_MS = 12;
+const STILL_MS = 300;
+/** Part of a frame's time that doesn't depend on its size. */
+const OVERHEAD_MS = 4;
+/** Wait this long after the last change before drawing the sharp frame. */
+const SHARPEN_DELAY_MS = 120;
+/** Floats in the shaders' uniform block, and where the canvas size sits in it. */
+const UNIFORM_FLOATS = 28;
+const CANVAS_SIZE = 20;
 
 export function clamp01(value: number): number {
     if (!Number.isFinite(value)) return 0;
@@ -34,19 +35,33 @@ export function clamp01(value: number): number {
 
 /**
  * Renders a 3D volume by ray marching. This base class holds the camera and
- * display state and prepares uploads; WebGPUMIPRenderer and the simpler
- * WebGLMIPRenderer draw it.
+ * display state, prepares uploads and decides when and how sharp to draw;
+ * WebGPUMIPRenderer and WebGLMIPRenderer do the drawing.
+ *
+ * While the view changes it draws on a smaller canvas, which the browser
+ * stretches, so that a frame takes about MOVING_MS on any GPU. The sharp frame
+ * follows when the view rests.
  */
 export abstract class MIPRenderer {
-    /** Whether the Compositing mode (transfer function, lighting) is available. */
-    abstract readonly supportsCompositing: boolean;
-
     protected maskOverlayEnabled = false;
     protected maskOverlayOpacity = 0.4;
     protected hasVolume = false;
     /** What is on the GPU; null without a volume or while an upload is running. */
     protected uploaded: { volume: VolumeData; voxels: VoxelTypedArray } | null = null;
     private uploadSeq = 0;
+
+    // Frame scheduling
+    /** Set when textures changed, so the next render() draws even if no setting did. */
+    protected contentChanged = true;
+    private fullSize = 1;
+    private uniforms = new Float32Array(UNIFORM_FLOATS);
+    private drawnUniforms = new Float32Array(UNIFORM_FLOATS);
+    private drawnScale = 0;
+    /** Cost of a pixel in the last frames; starts as a guess for a slow laptop. */
+    private msPerPixel = [1e-4];
+    private drawing = false;
+    private renderAgain = false;
+    private sharpenTimer = 0;
 
     // Camera state
     readonly orientation = CameraOrientation.fromEuler(DEFAULT_AZIMUTH, DEFAULT_ELEVATION, 0);
@@ -58,6 +73,8 @@ export abstract class MIPRenderer {
     displayMin = 0;
     displayMax = 1;
     gamma = 1.0;
+    /** Grey value where the Surface mode finds material. */
+    surfaceLevel = 0;
 
     // Volume info
     protected dimX = 0;
@@ -67,12 +84,9 @@ export abstract class MIPRenderer {
     protected spacingY = 1;
     protected spacingZ = 1;
 
-    // Quality
-    protected numSteps = MIP_QUALITY.low.numSteps;
+    protected renderMode: number = RENDER_MODE.MIP;
 
-    // Render mode (0=MIP, 1=MinIP, 2=Average, 3=Compositing)
-    protected renderMode = 0;
-    protected lightingEnabled = true;
+    constructor(protected readonly canvas: HTMLCanvasElement) {}
 
     protected abstract get isLost(): boolean;
 
@@ -100,14 +114,87 @@ export abstract class MIPRenderer {
 
     abstract clearLabelVolume(): void;
 
-    /** Render the volume */
-    abstract render(): void;
+    /** Draw one frame on the whole canvas; `uniforms` is laid out as in mip.wgsl. */
+    protected abstract drawFrame(uniforms: Float32Array): void;
+
+    /** Resolves when the GPU has drawn the last frame. */
+    protected abstract frameDone(): Promise<unknown>;
 
     /** Clear to the 3D viewport background tone */
     abstract clear(): void;
 
-    /** Set transfer function from preset (compositing mode only) */
-    setTransferFunction(_preset: TFPreset): void {}
+    /** Set the side of the (square) canvas for the sharp frame, in pixels. */
+    resize(size: number): void {
+        if (size === this.fullSize) return;
+        this.fullSize = size;
+        this.canvas.width = this.canvas.height = size;
+        this.contentChanged = true;
+    }
+
+    /** Draw the current view, if it changed. Cheap to call; frames never queue up. */
+    render(): void {
+        this.draw(MOVING_MS);
+    }
+
+    /** Draw as sharp as fits in `budgetMs`. Returns false if that shows nothing new. */
+    private draw(budgetMs: number): boolean {
+        if (!this.hasVolume || this.isLost) return false;
+        if (this.drawing) {
+            this.renderAgain = true;
+            return true;
+        }
+        // The median, so that a single slow frame doesn't change the sharpness.
+        const msPerPixel = [...this.msPerPixel].sort((a, b) => a - b)[this.msPerPixel.length >> 1];
+        const cost = (scale: number): number => OVERHEAD_MS + (scale * this.fullSize) ** 2 * msPerPixel;
+        // At rest, one step sharper is always safe if the last frame was fast enough. It
+        // matters after a frame that only took long because the GPU was busy with a load.
+        const next = SCALES[SCALES.indexOf(this.drawnScale) - 1];
+        const scale = SCALES.find(s => cost(s) <= budgetMs
+            || (budgetMs === STILL_MS && s === next && cost(this.drawnScale) <= STILL_MS)) ?? SCALES[SCALES.length - 1];
+        this.fillUniforms();
+        const changed = this.contentChanged || this.uniforms.some((value, i) => value !== this.drawnUniforms[i]);
+        if (!changed && scale <= this.drawnScale) return false;
+
+        this.drawnUniforms.set(this.uniforms);
+        this.drawnScale = scale;
+        this.contentChanged = false;
+        const size = Math.max(1, Math.round(scale * this.fullSize));
+        if (this.canvas.width !== size) this.canvas.width = this.canvas.height = size;
+        this.uniforms[CANVAS_SIZE] = this.uniforms[CANVAS_SIZE + 1] = size;
+
+        clearTimeout(this.sharpenTimer);
+        this.drawing = true;
+        const start = performance.now();
+        this.drawFrame(this.uniforms);
+        const finish = (): void => {
+            this.drawing = false;
+            // Tiny frames only measure the overhead.
+            if (size >= 100) {
+                this.msPerPixel.push(Math.max(1, performance.now() - start - OVERHEAD_MS) / size ** 2);
+                this.msPerPixel = this.msPerPixel.slice(-7);
+            }
+            const again = this.renderAgain;
+            this.renderAgain = false;
+            if (again && this.draw(MOVING_MS)) return;
+            if (this.drawnScale < 1) this.sharpenTimer = window.setTimeout(() => this.draw(STILL_MS), SHARPEN_DELAY_MS);
+        };
+        this.frameDone().then(finish, finish);
+        return true;
+    }
+
+    /** Everything but the canvas size, in the order of the Uniforms struct in mip.wgsl. */
+    private fillUniforms(): void {
+        const { right, up, fwd } = this.orientation;
+        this.uniforms.set([
+            this.dimX, this.dimY, this.dimZ, this.gamma,
+            this.spacingX, this.spacingY, this.spacingZ, this.distance,
+            ...right, this.panX,
+            ...up, this.panY,
+            ...fwd, this.surfaceLevel,
+            0, 0, this.displayMin, this.displayMax,
+            this.renderMode, Number(this.maskOverlayEnabled), this.maskOverlayOpacity, 0,
+        ]);
+    }
 
     /**
      * Upload volume data to the GPU as a 3D texture, running fp16 conversion + brick
@@ -147,7 +234,8 @@ export abstract class MIPRenderer {
 
     /**
      * The voxels to draw: a downsampled volume projects the extremes of its
-     * source, because averages fade thin and small features.
+     * source, because averages fade thin and small features. Surface and Average need
+     * the averages: extremes would thicken every wall.
      */
     private voxelsFor({ data, extremes }: VolumeData): VoxelTypedArray {
         if (extremes && this.renderMode === RENDER_MODE.MIP) return extremes.max;
@@ -237,39 +325,21 @@ export abstract class MIPRenderer {
         }
     }
 
-    /** Set quality preset */
-    setQuality(name: string): void {
-        const q = MIP_QUALITY[name];
-        if (q) {
-            this.numSteps = q.numSteps;
-        }
-    }
-
     /** Set window/level */
     setWindow(min: number, max: number): void {
         this.displayMin = min;
         this.displayMax = max;
     }
 
-    /** Set render mode (0=MIP, 1=MinIP, 2=Average, 3=Compositing) */
+    /** Set one of RENDER_MODE; anything else (from a newer file) shows the default. */
     setRenderMode(mode: number): void {
-        this.renderMode = mode === RENDER_MODE.Compositing && !this.supportsCompositing ? RENDER_MODE.MIP : mode;
+        this.renderMode = (Object.values(RENDER_MODE) as number[]).includes(mode) ? mode : RENDER_MODE.MIP;
         this.updateVoxels().catch(error => console.error('3D upload for the new mode failed:', error));
     }
 
     /** Get current render mode */
     getRenderMode(): number {
         return this.renderMode;
-    }
-
-    /** Set lighting enabled (for compositing mode) */
-    setLightingEnabled(enabled: boolean): void {
-        this.lightingEnabled = enabled;
-    }
-
-    /** Get lighting enabled state */
-    getLightingEnabled(): boolean {
-        return this.lightingEnabled;
     }
 
     /** Get current gamma */

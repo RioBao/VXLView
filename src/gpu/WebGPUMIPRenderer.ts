@@ -1,5 +1,4 @@
 import type { WebGPUContext } from './WebGPUContext.js';
-import { TransferFunction, type TFPreset } from './TransferFunction.js';
 import { MIPRenderer, clamp01 } from './MIPRenderer.js';
 import type { MipUploadPrep } from './mipUploadPrep.js';
 import shaderSource from './shaders/mip.wgsl?raw';
@@ -11,23 +10,17 @@ function labelBrickGrid(dims: [number, number, number]): [number, number, number
     return [Math.ceil(dims[0] / LABEL_BRICK), Math.ceil(dims[1] / LABEL_BRICK), Math.ceil(dims[2] / LABEL_BRICK)];
 }
 
-/**
- * Ray marches the volume with WebGPU. Besides the projection modes it supports
- * compositing (DVR) with a transfer function and Blinn-Phong lighting.
- */
+/** Ray marches the volume with WebGPU. */
 export class WebGPUMIPRenderer extends MIPRenderer {
-    readonly supportsCompositing = true;
     private gpu: WebGPUContext;
     private ctx: GPUCanvasContext;
     private pipeline: GPURenderPipeline;
     private uniformBuffer: GPUBuffer;
     private volumeTexture: GPUTexture | null = null;
-    private volumeSampler: GPUSampler | null = null;
-    private transferFunction: TransferFunction;
+    private readonly volumeSampler: GPUSampler;
     private bindGroup: GPUBindGroup | null = null;
     private bindGroupLayout: GPUBindGroupLayout;
     private brickTexture: GPUTexture | null = null;
-    private brickSampler: GPUSampler | null = null;
     private labelTexture: GPUTexture | null = null;
     private labelTextureDims: [number, number, number] = [0, 0, 0];
     private labelBrickTexture: GPUTexture | null = null;
@@ -36,49 +29,29 @@ export class WebGPUMIPRenderer extends MIPRenderer {
     private labelBrickData: Uint8Array | null = null;
     private maskPaletteTexture: GPUTexture | null = null;
     private maskPaletteBytes = new Uint8Array(256 * 4);
-    private brickGridX = 0;
-    private brickGridY = 0;
-    private brickGridZ = 0;
-    private frameCount = 0;
-    /** Pre-allocated uniform staging buffer, reused every render. */
-    private readonly uniformStaging = new Float32Array(44);
-
-    // Compositing
-    private opacityScale = 1.0;
-
-    private ambient = 0.2;
-    private diffuse = 0.7;
-    private specular = 0.3;
-    private shininess = 32.0;
-
     constructor(gpu: WebGPUContext, canvas: HTMLCanvasElement) {
-        super();
+        super(canvas);
         this.gpu = gpu;
         this.ctx = gpu.configureCanvas(canvas);
 
         const device = gpu.device;
         const shaderModule = device.createShaderModule({ code: shaderSource });
 
-        // 32 floats x 4 bytes = 128 bytes
         this.uniformBuffer = device.createBuffer({
-            size: 176,
+            size: 112,
             usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
         });
-
-        this.transferFunction = new TransferFunction(device);
+        this.volumeSampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
 
         this.bindGroupLayout = device.createBindGroupLayout({
             entries: [
-                { binding: 0, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.VERTEX, buffer: { type: 'uniform' } },
+                { binding: 0, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
                 { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } },
                 { binding: 2, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
-                { binding: 3, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float', viewDimension: '2d' } },
-                { binding: 4, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
-                { binding: 5, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } },
-                { binding: 6, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
-                { binding: 7, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'uint', viewDimension: '3d' } },
-                { binding: 8, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float', viewDimension: '2d' } },
-                { binding: 9, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'uint', viewDimension: '3d' } },
+                { binding: 3, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } },
+                { binding: 4, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'uint', viewDimension: '3d' } },
+                { binding: 5, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float', viewDimension: '2d' } },
+                { binding: 6, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'uint', viewDimension: '3d' } },
             ],
         });
 
@@ -131,11 +104,6 @@ export class WebGPUMIPRenderer extends MIPRenderer {
             [nx, ny, nz],
         );
 
-        this.volumeSampler = device.createSampler({
-            magFilter: 'linear',
-            minFilter: 'linear',
-        });
-
         // Brick min/max texture (rg16float) — used for empty-space skipping
         this.brickTexture = device.createTexture({
             size: [bgx, bgy, bgz],
@@ -150,14 +118,7 @@ export class WebGPUMIPRenderer extends MIPRenderer {
             [bgx, bgy, bgz],
         );
 
-        this.brickSampler = device.createSampler({
-            magFilter: 'nearest',
-            minFilter: 'nearest',
-        });
-        this.brickGridX = bgx;
-        this.brickGridY = bgy;
-        this.brickGridZ = bgz;
-
+        this.contentChanged = true;
         this.rebuildBindGroup();
     }
 
@@ -165,25 +126,18 @@ export class WebGPUMIPRenderer extends MIPRenderer {
     unloadVolume(): void {
         this.volumeTexture?.destroy();
         this.volumeTexture = null;
-        this.volumeSampler = null;
         this.brickTexture?.destroy();
         this.brickTexture = null;
-        this.brickSampler = null;
         this.bindGroup = null;
         this.hasVolume = false;
         this.uploaded = null;
-        this.brickGridX = 0;
-        this.brickGridY = 0;
-        this.brickGridZ = 0;
         this.clearLabelVolume();
     }
 
-    /** Rebuild bind group (after texture or TF change) */
+    /** Rebuild bind group (after a texture change) */
     private rebuildBindGroup(): void {
         if (!this.volumeTexture
-            || !this.volumeSampler
             || !this.brickTexture
-            || !this.brickSampler
             || !this.labelTexture
             || !this.labelBrickTexture
             || !this.maskPaletteTexture) {
@@ -195,13 +149,10 @@ export class WebGPUMIPRenderer extends MIPRenderer {
                 { binding: 0, resource: { buffer: this.uniformBuffer } },
                 { binding: 1, resource: this.volumeTexture.createView() },
                 { binding: 2, resource: this.volumeSampler },
-                { binding: 3, resource: this.transferFunction.texture.createView() },
-                { binding: 4, resource: this.transferFunction.sampler },
-                { binding: 5, resource: this.brickTexture.createView() },
-                { binding: 6, resource: this.brickSampler },
-                { binding: 7, resource: this.labelTexture.createView() },
-                { binding: 8, resource: this.maskPaletteTexture.createView() },
-                { binding: 9, resource: this.labelBrickTexture.createView() },
+                { binding: 3, resource: this.brickTexture.createView() },
+                { binding: 4, resource: this.labelTexture.createView() },
+                { binding: 5, resource: this.maskPaletteTexture.createView() },
+                { binding: 6, resource: this.labelBrickTexture.createView() },
             ],
         });
     }
@@ -271,6 +222,7 @@ export class WebGPUMIPRenderer extends MIPRenderer {
             { offset: this.maskPaletteBytes.byteOffset, bytesPerRow: 256 * 4, rowsPerImage: 1 },
             [256, 1, 1],
         );
+        this.contentChanged = true;
     }
 
     uploadLabelVolume(labels: Uint8Array, dims: [number, number, number]): void {
@@ -333,6 +285,7 @@ export class WebGPUMIPRenderer extends MIPRenderer {
     ): void {
         const brickData = this.labelBrickData;
         if (!brickData) return;
+        this.contentChanged = true;
         const [nx, ny, nz] = dims;
         const [bgx, bgy, bgz] = labelBrickGrid(dims);
         const B = LABEL_BRICK;
@@ -371,6 +324,7 @@ export class WebGPUMIPRenderer extends MIPRenderer {
 
     clearLabelVolume(): void {
         this.labelBrickData = null;
+        this.contentChanged = true;
         const empty = new Uint8Array(1);
         this.ensureLabelTexture([1, 1, 1]);
         if (this.labelTexture) {
@@ -392,59 +346,9 @@ export class WebGPUMIPRenderer extends MIPRenderer {
         }
     }
 
-    /** Set transfer function from preset */
-    setTransferFunction(preset: TFPreset): void {
-        this.transferFunction.applyPreset(preset);
-    }
-
-    /** Render the volume */
-    render(): void {
-        if (!this.hasVolume || !this.bindGroup) return;
-        if (this.gpu.isLost) return;
-
-        const device = this.gpu.device;
-        const canvas = this.ctx.canvas;
-        if (canvas.width <= 0 || canvas.height <= 0) return;
-
-        this.frameCount++;
-
-        // Write uniforms (44 floats = 176 bytes) — reuses pre-allocated staging.
-        const u = this.uniformStaging;
-        // u[0..2] unused (were turntable angles; the basis below replaced them)
-        u[3]  = this.distance;
-        u[4]  = this.panX;
-        u[5]  = this.panY;
-        u[6]  = this.displayMin;
-        u[7]  = this.displayMax;
-        u[8]  = this.gamma;
-        u[9]  = this.dimX;
-        u[10] = this.dimY;
-        u[11] = this.dimZ;
-        u[12] = this.spacingX;
-        u[13] = this.spacingY;
-        u[14] = this.spacingZ;
-        u[15] = this.numSteps;
-        u[16] = canvas.width;
-        u[17] = canvas.height;
-        u[18] = this.frameCount;
-        u[19] = this.renderMode;
-        u[20] = this.opacityScale;
-        u[21] = this.ambient;
-        u[22] = this.diffuse;
-        u[23] = this.specular;
-        u[24] = this.shininess;
-        u[25] = this.lightingEnabled ? 1 : 0;
-        u[26] = this.brickGridX;
-        u[27] = this.brickGridY;
-        u[28] = this.brickGridZ;
-        u[29] = this.maskOverlayEnabled ? 1 : 0;
-        u[30] = this.maskOverlayOpacity;
-        // u[31] padding (stays 0)
-        const { right, up, fwd } = this.orientation;
-        u.set(right, 32);
-        u.set(up, 36);
-        u.set(fwd, 40);
-        device.queue.writeBuffer(this.uniformBuffer, 0, u.buffer, u.byteOffset, u.byteLength);
+    protected drawFrame(uniforms: Float32Array): void {
+        const { device } = this.gpu;
+        device.queue.writeBuffer(this.uniformBuffer, 0, uniforms.buffer, uniforms.byteOffset, uniforms.byteLength);
 
         const encoder = device.createCommandEncoder();
         const textureView = this.ctx.getCurrentTexture().createView();
@@ -459,11 +363,15 @@ export class WebGPUMIPRenderer extends MIPRenderer {
         });
 
         pass.setPipeline(this.pipeline);
-        pass.setBindGroup(0, this.bindGroup);
+        pass.setBindGroup(0, this.bindGroup!);
         pass.draw(3);
         pass.end();
 
         device.queue.submit([encoder.finish()]);
+    }
+
+    protected frameDone(): Promise<unknown> {
+        return this.gpu.device.queue.onSubmittedWorkDone();
     }
 
     /** Clear to the 3D viewport background tone */
@@ -492,7 +400,6 @@ export class WebGPUMIPRenderer extends MIPRenderer {
         this.labelBrickTexture = null;
         this.maskPaletteTexture?.destroy();
         this.maskPaletteTexture = null;
-        this.transferFunction.destroy();
         this.uniformBuffer.destroy();
     }
 }
