@@ -89,20 +89,45 @@ body {
     color: inherit;
 }
 
-.placeholder-actions {
+#startOpenBtn {
+    height: 48px;
+    margin-top: 0.75rem;
+    font-size: 1rem;
+}
+
+.placeholder .samples-title {
+    margin: 1.25rem 0 0.5rem;
+    font-size: 0.8rem;
+}
+
+.samples {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
-    margin: 1rem 0;
 }
 
-.placeholder-actions button {
-    flex: 1 0 40%;
-    height: 34px;
+.samples > div {
+    flex: 1 1 170px;
 }
 
-#batterySampleBtn:not([hidden]) {
-    flex-basis: 100%;
+.samples button {
+    width: 100%;
+    height: auto;
+    padding: 6px 8px;
+    color: var(--text-muted);
+}
+
+.samples b {
+    display: block;
+    color: #dbe4ef;
+}
+
+.samples p {
+    font-size: 0.65rem;
+}
+
+.samples a {
+    white-space: nowrap;
 }
 
 @media (max-width: 600px) {
@@ -112,10 +137,6 @@ body {
         right: 12px;
         width: auto;
         padding: 1rem;
-    }
-
-    .placeholder-actions button {
-        flex-basis: 100%;
     }
 }
 

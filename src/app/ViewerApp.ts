@@ -765,9 +765,8 @@ export class ViewerApp {
             void this.openWithTour(SAMPLE_TOUR, () => this.openSample());
         });
         if (BATTERY_SCAN_URL) {
-            const button = document.getElementById('batterySampleBtn')!;
-            button.hidden = document.getElementById('batteryCredit')!.hidden = false;
-            button.addEventListener('click', () => {
+            document.getElementById('batterySample')!.hidden = false;
+            document.getElementById('batterySampleBtn')!.addEventListener('click', () => {
                 void this.openWithTour(BATTERY_TOUR, () => this.loadFromUrl(BATTERY_SCAN_URL));
             });
         }
