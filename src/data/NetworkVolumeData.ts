@@ -37,6 +37,8 @@ const MAX_DISPLAY_CACHE_ENTRIES = 32;
  * then run once none of those is in flight: slices on screen get the bandwidth first.
  */
 const LOW_RES_UPGRADE_DELAY_MS = 400;
+/** Slices that are passed faster than this, while scrolling or gliding to a note, are not requested. */
+const SETTLE_MS = 80;
 const FETCH_RETRY_DELAYS_MS = [250, 1000, 3000]; // backoff for transient Range failures
 
 function viewVoxels(buffer: ArrayBuffer, dataType: VoxelDataType): VoxelTypedArray {
@@ -124,6 +126,9 @@ export class NetworkVolumeData {
     private readonly currentIndex: Record<ViewAxis, number> = { xy: -1, xz: -1, yz: -1 };
     private readonly prefetchCenter: Record<ViewAxis, number> = { xy: -1, xz: -1, yz: -1 };
 
+    /** When each axis last moved, and the timer that requests its slice once it stops. */
+    private readonly movedAt: Record<ViewAxis, number> = { xy: 0, xz: 0, yz: 0 };
+    private readonly settleTimers: Partial<Record<ViewAxis, ReturnType<typeof setTimeout>>> = {};
     private upgradeTimer: ReturnType<typeof setTimeout> | null = null;
     private upgrading = false;
     private readonly globalAbort = new AbortController();
@@ -233,6 +238,7 @@ export class NetworkVolumeData {
     prefetch(axis: ViewAxis, index: number): void {
         if (this.disposed || !this.fullLevelEntry.offsets[axis]) return;
         this.prefetchCenter[axis] = index;
+        if (this.settleTimers[axis] !== undefined) return;
         const { width, height, count } = sliceShape(axis, this.dimensions);
         const radius = Math.max(1, Math.min(MAX_PREFETCH_RADIUS,
             Math.floor(PREFETCH_BYTES_PER_SIDE / (width * height * this.bpv))));
@@ -330,6 +336,7 @@ export class NetworkVolumeData {
     dispose(): void {
         this.disposed = true;
         if (this.upgradeTimer !== null) clearTimeout(this.upgradeTimer);
+        for (const timer of Object.values(this.settleTimers)) clearTimeout(timer);
         this.globalAbort.abort();
         for (const fetch of this.inFlight.values()) fetch.abort.abort();
         this.inFlight.clear();
@@ -387,7 +394,17 @@ export class NetworkVolumeData {
      */
     requestSlice(axis: ViewAxis, index: number): void {
         if (this.disposed || this.isSliceCached(axis, index)) return;
-        this.currentIndex[axis] = index;
+        if (index !== this.currentIndex[axis]) {
+            const now = performance.now();
+            const passing = now - this.movedAt[axis] < SETTLE_MS;
+            this.movedAt[axis] = now;
+            this.currentIndex[axis] = index;
+            clearTimeout(this.settleTimers[axis]);
+            this.settleTimers[axis] = passing ? setTimeout(() => {
+                this.settleTimers[axis] = undefined;
+                this.requestSlice(axis, index);
+            }, SETTLE_MS) : undefined;
+        }
 
         // Coarse level: the finest one whose slice is small, if finer than the preview.
         let coarseLevel = -1;
@@ -409,6 +426,7 @@ export class NetworkVolumeData {
                 this.inFlight.delete(key);
             }
         }
+        if (this.settleTimers[axis] !== undefined) return;
         if (coarseLevel >= 0) this.startFetch(coarseLevel, axis, coarseIndex, false);
         this.startFetch(this.fullLevel, axis, index, false);
     }

@@ -31,6 +31,7 @@ jobs:
       - run: npm run build
         env:
           VITE_APP_BASE: ${{ steps.pages.outputs.base_path }}/
+          VITE_BATTERY_SCAN_URL: https://d1evabj9opoa9f.cloudfront.net/battery-18650.vxl
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
