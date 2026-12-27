@@ -21,6 +21,8 @@ export interface NotesFeatureHost {
     scheduleSliceRender(): void;
     scheduleRender(): void;
     updateInteractionCursor(): void;
+    /** The next click on a slice places a note. */
+    onPlacementArmed(): void;
     buildSegmentationPayload(): unknown;
     importSegmentationFromPayload(payload: unknown): Promise<void>;
 }
@@ -234,6 +236,7 @@ export class NotesFeature {
         this.pendingAnchor = null;
         this.pendingViewState = null;
         this.setAddPlacementArmed(!this.addPlacementArmed);
+        if (this.addPlacementArmed) this.host.onPlacementArmed();
     }
 
     private openEditorForEdit(note: InspectionNote): void {

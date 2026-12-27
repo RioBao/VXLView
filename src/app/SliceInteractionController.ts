@@ -32,6 +32,7 @@ export interface SliceInteractionHost {
     rulerDrawing: boolean;
     rulerDragAxis: ViewAxis | null;
     rulerMeasurements: Record<ViewAxis, RulerMeasurement | null>;
+    roiMode: boolean;
     roiDragging: boolean;
     roiAxis: ViewAxis | null;
     roiStartCSS: { x: number; y: number };
@@ -51,7 +52,6 @@ export interface SliceInteractionHost {
     updateActionShortcutOverride: (event: MouseEvent) => void;
     syncThresholdRangeUI: (seg: SegmentationSettings) => void;
     drawRulerOnView: (axis: ViewAxis) => void;
-    isMeasuringMode: () => boolean;
     createRoiOverlay: (axis: ViewAxis) => void;
     shouldUseBrushTool: (event: MouseEvent) => boolean;
     paintBrushAtClient: (axis: ViewAxis, clientX: number, clientY: number, modifiers?: BrushModifiers) => void;
@@ -109,6 +109,17 @@ export function initSliceInteractionControls(host: SliceInteractionHost): void {
             host.syncThresholdRangeUI(host.uiState.state.segmentation);
             if (!host.volume) return;
 
+            if (host.roiMode) {
+                // Borrows the mouse from whichever tool is on, for one box.
+                host.roiDragging = true;
+                host.roiAxis = axis;
+                const containerRect = host.viewportContainers[axis].getBoundingClientRect();
+                host.roiStartCSS = { x: e.clientX - containerRect.left, y: e.clientY - containerRect.top };
+                host.roiEndCSS = { ...host.roiStartCSS };
+                host.createRoiOverlay(axis);
+                return;
+            }
+
             if (host.isNotesMode() && !host.isNotesEditorOpen()) {
                 const rect = canvas.getBoundingClientRect();
                 const dpr = canvas.width / canvas.clientWidth;
@@ -130,17 +141,6 @@ export function initSliceInteractionControls(host: SliceInteractionHost): void {
                 host.rulerDrawing = true;
                 host.rulerDragAxis = axis;
                 host.drawRulerOnView(axis);
-                return;
-            }
-
-            if (host.isMeasuringMode()) {
-                // ROI mode: start drawing rectangle
-                host.roiDragging = true;
-                host.roiAxis = axis;
-                const containerRect = host.viewportContainers[axis].getBoundingClientRect();
-                host.roiStartCSS = { x: e.clientX - containerRect.left, y: e.clientY - containerRect.top };
-                host.roiEndCSS = { ...host.roiStartCSS };
-                host.createRoiOverlay(axis);
                 return;
             }
 

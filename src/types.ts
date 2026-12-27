@@ -7,7 +7,6 @@ export type ViewId = ViewAxis | '3d';
 /** Top-level interaction mode */
 export enum AppMode {
     Viewing = 'viewing',
-    Measuring = 'measuring',
     Segmentation = 'segmentation',
     Notes = 'notes',
 }

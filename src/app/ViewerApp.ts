@@ -344,6 +344,8 @@ export class ViewerApp {
     private rulerBtn: HTMLElement | null = null;
 
     // ROI selection
+    /** The next drag on a slice sets the contrast from a box, whichever tool is on. */
+    private roiMode = false;
     private roiDragging = false;
     private roiAxis: ViewAxis | null = null;
     private roiStartCSS = { x: 0, y: 0 };
@@ -566,6 +568,7 @@ export class ViewerApp {
             scheduleSliceRender: () => this.scheduleSliceRender(),
             scheduleRender: () => this.scheduleRender(),
             updateInteractionCursor: () => this.updateInteractionCursor(),
+            onPlacementArmed: () => this.setRoiMode(false),
             buildSegmentationPayload: () => this.getSegmentationFeature().buildSegmentationPayload(),
             importSegmentationFromPayload: (payload) => this.getSegmentationFeature().importSegmentationPackageFromPayload(payload),
         });
@@ -1036,10 +1039,6 @@ export class ViewerApp {
         return this.uiState.state.appMode === AppMode.Segmentation;
     }
 
-    private isMeasuringMode(): boolean {
-        return this.uiState.state.appMode === AppMode.Measuring;
-    }
-
     private isNotesMode(): boolean {
         return this.uiState.state.appMode === AppMode.Notes;
     }
@@ -1243,11 +1242,6 @@ export class ViewerApp {
         // Segmentation tools read voxel data; wait until a progressive load finishes.
         if (mode === AppMode.Segmentation && this.volume && !isVolumeFullyLoaded(this.volume)) return;
 
-        if (current === AppMode.Measuring && mode !== AppMode.Measuring) {
-            this.roiDragging = false;
-            this.removeRoiOverlay();
-        }
-
         if (current === AppMode.Segmentation && mode !== AppMode.Segmentation) {
             this.segmentationDragging = false;
             this.segmentationDragAxis = null;
@@ -1258,8 +1252,11 @@ export class ViewerApp {
             this.notesFeature?.closePanel();
         }
 
-        // One tool at a time gets the mouse.
-        if (mode !== AppMode.Viewing && this.rulerMode) this.toggleRulerMode();
+        // The tool picked last gets the mouse.
+        if (mode !== AppMode.Viewing) {
+            if (this.rulerMode) this.toggleRulerMode();
+            this.setRoiMode(false);
+        }
 
         this.uiState.update({ appMode: mode });
 
@@ -1298,13 +1295,9 @@ export class ViewerApp {
 
     private syncModeButtons(): void {
         const mode = this.uiState.state.appMode;
-        for (const tool of [AppMode.Measuring, AppMode.Segmentation, AppMode.Notes]) {
-            // Picking a region is part of the contrast panel while that is open.
-            const inPanel = tool === AppMode.Measuring && this.overlayState.histogramOpen;
-            this.trackOpen(tool, mode === tool && !inPanel, () => this.setAppMode(AppMode.Viewing));
+        for (const tool of [AppMode.Segmentation, AppMode.Notes]) {
+            this.trackOpen(tool, mode === tool, () => this.setAppMode(AppMode.Viewing));
         }
-        document.getElementById('roiBtn')?.classList.toggle('active', mode === AppMode.Measuring);
-        this.histogramToggleBtn?.classList.toggle('active', this.overlayState.histogramOpen || mode === AppMode.Measuring);
         if (this.segModeBtn) {
             this.segModeBtn.classList.toggle('active', mode === AppMode.Segmentation);
         }
@@ -1323,8 +1316,10 @@ export class ViewerApp {
     /** Esc: one thing at a time, the latest first. */
     private closeLatest(): void {
         if (this.notesFeature?.cancelPlacement()) return;
-        const close = [...this.openTools.values()].pop();
-        if (close) close();
+        const [id, close] = [...this.openTools].pop() ?? [];
+        // Closing the contrast panel ends region picking too.
+        if (this.roiMode && id !== 'contrast') this.setRoiMode(false);
+        else if (close) close();
         else if (this.maximizedView) this.toggleMaximize(this.maximizedView);
     }
 
@@ -1354,10 +1349,10 @@ export class ViewerApp {
 
     private applyInteractionCursor(): void {
         const notesPlacementArmed = this.isNotesMode() && (this.notesFeature?.isAddPlacementArmed() ?? false);
-        const useCrosshair = this.rulerMode || this.isSegmentationMode() || this.isMeasuringMode();
+        const useCrosshair = this.rulerMode || this.isSegmentationMode() || this.roiMode;
         const cursor = this.brushCursor?.isShowing
             ? 'none'
-            : notesPlacementArmed ? 'copy' : (useCrosshair ? 'crosshair' : '');
+            : notesPlacementArmed && !this.roiMode ? 'copy' : (useCrosshair ? 'crosshair' : '');
         for (const axis of AXES) {
             const canvas = this.sliceCanvases[axis];
             if (canvas) {
@@ -1367,6 +1362,7 @@ export class ViewerApp {
     }
 
     private setSegmentationState(patch: Partial<SegmentationSettings>): void {
+        if (patch.activeTool) this.setRoiMode(false); // picked a tool: it gets the mouse
         this.getSegmentationFeature().setSegmentationState(patch);
     }
 
@@ -1933,6 +1929,7 @@ export class ViewerApp {
         this.getSegmentationFeature().resetRoiEntries();
         this.crosshairPos = { x: 0, y: 0, z: 0 };
         this.setClip(null);
+        this.setRoiMode(this.overlayState.histogramOpen);
         this.uiState.update({
             appMode: AppMode.Viewing,
             slices: { xy: 0, xz: 0, yz: 0 },
@@ -2332,6 +2329,7 @@ export class ViewerApp {
             get rulerDragAxis() { return app.rulerDragAxis; },
             set rulerDragAxis(next) { app.rulerDragAxis = next; },
             rulerMeasurements: app.rulerMeasurements,
+            get roiMode() { return app.roiMode; },
             get roiDragging() { return app.roiDragging; },
             set roiDragging(next) { app.roiDragging = next; },
             get roiAxis() { return app.roiAxis; },
@@ -2367,7 +2365,6 @@ export class ViewerApp {
             updateActionShortcutOverride: (event) => app.updateActionShortcutOverride(event),
             syncThresholdRangeUI: (seg) => app.syncThresholdRangeUI(seg),
             drawRulerOnView: (axis) => app.drawRulerOnView(axis),
-            isMeasuringMode: () => app.isMeasuringMode(),
             createRoiOverlay: (axis) => app.createRoiOverlay(axis),
             shouldUseBrushTool: (event) => app.getSegmentationFeature().shouldUseBrushTool(event),
             paintBrushAtClient: (axis, clientX, clientY, modifiers) => app.getSegmentationFeature().paintBrushAtClient(axis, clientX, clientY, modifiers),
@@ -2402,7 +2399,7 @@ export class ViewerApp {
             sliceCanvases: this.sliceCanvases,
             sliceRenderers: this.sliceRenderers,
             viewportContainers: this.viewportContainers,
-            shouldUseBrushTool: (modifiers) => this.getSegmentationFeature().shouldUseBrushTool(modifiers),
+            shouldUseBrushTool: (modifiers) => !this.roiMode && this.getSegmentationFeature().shouldUseBrushTool(modifiers),
             getBrushPaintValue: (modifiers) => this.getSegmentationFeature().getEffectiveBrushPaintValue(modifiers),
             getBrushRadius: () => this.uiState.state.segmentation.brushRadius,
             onVisibilityChange: () => this.applyInteractionCursor(),
@@ -2786,16 +2783,25 @@ export class ViewerApp {
     // ================================================================
 
     private setRoiMode(on: boolean): void {
-        this.setAppMode(on ? AppMode.Measuring : AppMode.Viewing);
-
-        if (!on) {
+        if (on === this.roiMode) return;
+        this.roiMode = on;
+        if (on) {
+            this.notesFeature?.cancelPlacement();
+        } else {
             this.roiDragging = false;
             this.removeRoiOverlay();
         }
+        document.getElementById('roiBtn')?.classList.toggle('active', on);
+        this.updateContrastButton();
+        this.updateInteractionCursor();
+    }
+
+    private updateContrastButton(): void {
+        this.histogramToggleBtn?.classList.toggle('active', this.overlayState.histogramOpen || this.roiMode);
     }
 
     private toggleRoiMode(): void {
-        this.setRoiMode(!this.isMeasuringMode());
+        this.setRoiMode(!this.roiMode);
     }
 
     private createRoiOverlay(axis: ViewAxis): void {
@@ -2898,8 +2904,9 @@ export class ViewerApp {
 
     private toggleRulerMode(): void {
         const next = !this.rulerMode;
-        if (next && (this.isMeasuringMode() || this.isSegmentationMode())) {
-            this.setAppMode(AppMode.Viewing);
+        if (next) {
+            if (this.isSegmentationMode()) this.setAppMode(AppMode.Viewing);
+            this.setRoiMode(false);
         }
         this.rulerMode = next;
         this.trackOpen('ruler', next, () => this.toggleRulerMode());
@@ -3371,6 +3378,8 @@ export class ViewerApp {
             panel?.addEventListener('mousedown', () => this.bringToFront(panel), { capture: true, signal: this.globalAbort.signal });
         }
 
+        // Set by hand instead: the mouse goes back to the tool in use.
+        this.addManagedEventListener(document.querySelector('.histogram-handles'), 'mousedown', () => this.setRoiMode(false));
         if (this.histogramOverlay) {
             this.addManagedEventListener(this.histogramOverlay, 'mousedown', (e) => e.stopPropagation());
         }
@@ -3680,9 +3689,7 @@ export class ViewerApp {
         const mode = this.uiState.state.appMode;
         const modeLabel = mode === AppMode.Segmentation
             ? 'Segmentation'
-            : mode === AppMode.Measuring
-                ? 'Measuring'
-                : 'Viewing';
+            : 'Viewing';
         const streamingLabel = volume.isStreaming ? 'Yes' : 'No';
         const memoryLabel = `${info.memorySizeMB} MB`;
         const bytesLabel = formatBytes(estimateVolumeBytes(info.dimensions, info.dataType));
@@ -3739,13 +3746,13 @@ export class ViewerApp {
     private setHistogramOpen(open: boolean): void {
         this.overlayPanelState.setHistogramOpen(open);
         this.trackOpen('contrast', open, () => this.setHistogramOpen(false));
-        if (!open && this.isMeasuringMode()) this.setRoiMode(false);
 
         if (this.histogramOverlay) {
             this.histogramOverlay.classList.toggle('open', this.overlayState.histogramOpen);
             this.histogramOverlay.setAttribute('aria-hidden', this.overlayState.histogramOpen ? 'false' : 'true');
         }
-        this.syncModeButtons();
+        this.setRoiMode(open); // ready to drag a box straight away
+        this.updateContrastButton();
 
         if (this.overlayState.histogramOpen) {
             this.bringToFront(this.histogramOverlay);
@@ -3757,8 +3764,6 @@ export class ViewerApp {
     private toggleHistogramOverlay(forceOpen: boolean | null = null): void {
         const next = this.overlayPanelState.toggleHistogramOpen(forceOpen);
         this.setHistogramOpen(next);
-        // Ready to pick a region, unless another tool is using the mouse.
-        if (next && this.volume && !this.rulerMode && this.uiState.state.appMode === AppMode.Viewing) this.setRoiMode(true);
     }
 
     /** Cut the 3D view open at the current slice of an axis, or not at all. */
