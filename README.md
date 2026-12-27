@@ -104,7 +104,7 @@ Files that don't state a voxel size (most TIFFs and images) are measured in voxe
 | Ruler | `M` key or Ruler button, then drag on a 2D viewport |
 | Segmentation / Notes | `S` / `N` key |
 | Window/level | `H` key or Contrast button, then drag the histogram min/max handles |
-| Contrast from a region | `W` key or **Set from region** in the Contrast panel, then drag a box |
+| Contrast from a region | Open Contrast (`H`), or press `W`, then drag a box on a slice |
 | Maximize viewport | Double-click any viewport |
 | Restore viewports | Double-click again or Escape |
 | Close a panel or tool | Its ✕, its button, or Escape (the latest one first) |

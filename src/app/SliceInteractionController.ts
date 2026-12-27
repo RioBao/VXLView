@@ -67,7 +67,7 @@ export interface SliceInteractionHost {
     updateRoiOverlay: () => void;
     scheduleSliceRender: () => void;
     setCrosshairFromClick: (axis: ViewAxis, canvasX: number, canvasY: number) => void;
-    applyRoiSelection: (axis: ViewAxis) => void;
+    applyRoiSelection: (axis: ViewAxis) => boolean;
     removeRoiOverlay: () => void;
     setRoiMode: (on: boolean) => void;
     scheduleActiveRoiStatsRefresh: (options?: { force?: boolean }) => void;
@@ -301,9 +301,9 @@ export function initSliceInteractionControls(host: SliceInteractionHost): void {
         // ROI release
         if (host.roiDragging && host.roiAxis) {
             host.roiDragging = false;
-            host.applyRoiSelection(host.roiAxis);
+            // A click without a box leaves the tool on.
+            if (host.applyRoiSelection(host.roiAxis)) host.setRoiMode(false);
             host.removeRoiOverlay();
-            host.setRoiMode(false);
             return;
         }
 

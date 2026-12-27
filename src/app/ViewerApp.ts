@@ -1299,10 +1299,12 @@ export class ViewerApp {
     private syncModeButtons(): void {
         const mode = this.uiState.state.appMode;
         for (const tool of [AppMode.Measuring, AppMode.Segmentation, AppMode.Notes]) {
-            this.trackOpen(tool, mode === tool, () => this.setAppMode(AppMode.Viewing));
+            // Picking a region is part of the contrast panel while that is open.
+            const inPanel = tool === AppMode.Measuring && this.overlayState.histogramOpen;
+            this.trackOpen(tool, mode === tool && !inPanel, () => this.setAppMode(AppMode.Viewing));
         }
         document.getElementById('roiBtn')?.classList.toggle('active', mode === AppMode.Measuring);
-        this.updateContrastButton();
+        this.histogramToggleBtn?.classList.toggle('active', this.overlayState.histogramOpen || mode === AppMode.Measuring);
         if (this.segModeBtn) {
             this.segModeBtn.classList.toggle('active', mode === AppMode.Segmentation);
         }
@@ -1331,10 +1333,6 @@ export class ViewerApp {
         for (const panel of [this.histogramOverlay, this.segmentationOverlay, this.notesOverlay]) {
             if (panel) panel.style.zIndex = panel === front ? '85' : '';
         }
-    }
-
-    private updateContrastButton(): void {
-        this.histogramToggleBtn?.classList.toggle('active', this.overlayState.histogramOpen || this.isMeasuringMode());
     }
 
     private updateSegmentationPanelVisibility(): void {
@@ -2826,9 +2824,10 @@ export class ViewerApp {
         this.roiOverlay = null;
     }
 
-    private applyRoiSelection(axis: ViewAxis): void {
+    /** Returns false if the box was too small, or all one value, to set a range. */
+    private applyRoiSelection(axis: ViewAxis): boolean {
         const renderer = this.sliceRenderers[axis];
-        if (!renderer || !this.volume) return;
+        if (!renderer || !this.volume) return false;
 
         const canvas = this.sliceCanvases[axis]!;
         const dpr = canvas.width / canvas.clientWidth;
@@ -2843,7 +2842,7 @@ export class ViewerApp {
         const minSY = Math.max(0, Math.min(Math.floor(Math.min(sy1, sy2)), sh - 1));
         const maxSY = Math.max(0, Math.min(Math.floor(Math.max(sy1, sy2)), sh - 1));
 
-        if (maxSX <= minSX || maxSY <= minSY) return;
+        if (maxSX <= minSX || maxSY <= minSY) return false;
 
         // Get the current slice data and compute min/max in region
         const sliceIndex = this.uiState.state.slices[axis];
@@ -2861,9 +2860,10 @@ export class ViewerApp {
             }
         }
 
-        if (roiMin >= roiMax) return;
+        if (roiMin >= roiMax) return false;
 
         this.histogram.applyWindow(roiMin, roiMax);
+        return true;
     }
 
     // ================================================================
@@ -3745,7 +3745,7 @@ export class ViewerApp {
             this.histogramOverlay.classList.toggle('open', this.overlayState.histogramOpen);
             this.histogramOverlay.setAttribute('aria-hidden', this.overlayState.histogramOpen ? 'false' : 'true');
         }
-        this.updateContrastButton();
+        this.syncModeButtons();
 
         if (this.overlayState.histogramOpen) {
             this.bringToFront(this.histogramOverlay);
@@ -3757,6 +3757,8 @@ export class ViewerApp {
     private toggleHistogramOverlay(forceOpen: boolean | null = null): void {
         const next = this.overlayPanelState.toggleHistogramOpen(forceOpen);
         this.setHistogramOpen(next);
+        // Ready to pick a region, unless another tool is using the mouse.
+        if (next && this.volume && !this.rulerMode && this.uiState.state.appMode === AppMode.Viewing) this.setRoiMode(true);
     }
 
     /** Cut the 3D view open at the current slice of an axis, or not at all. */
