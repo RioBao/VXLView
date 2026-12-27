@@ -12,6 +12,9 @@ function normalizeBasePath(rawBase: string | undefined): string {
     return normalized;
 }
 
+// Shown in the About box, as %VITE_APP_VERSION% in index.html.
+process.env.VITE_APP_VERSION = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')).version;
+
 const appBase = normalizeBasePath(process.env.VITE_APP_BASE);
 
 /**

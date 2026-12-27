@@ -206,22 +206,28 @@
                 </div>
 
                 <div class="about-popover" id="aboutPopover" aria-hidden="true" role="dialog" aria-label="About VXL View">
-                    <div class="about-title">VXL View</div>
-                    <div class="about-subtitle">Real-time browser volume viewer</div>
-                    <p class="about-body">A GPU-accelerated volume viewer for streaming CT data, interactive multi-planar slices, and segmentation workflows.</p>
+                    <div class="about-title">VXL View <span>%VITE_APP_VERSION%</span></div>
+                    <p class="about-body">CT volume viewer for the browser. Your files stay on your computer.</p>
+                    <div class="about-links">
+                        <a href="https://github.com/RioBao/VXLView#interaction" target="_blank" rel="noopener">Mouse and keyboard</a>
+                        <a href="https://github.com/RioBao/VXLView/blob/main/CHANGELOG.md" target="_blank" rel="noopener">What's new</a>
+                        <a href="https://github.com/RioBao/VXLView/issues" target="_blank" rel="noopener">Report a problem</a>
+                        <a href="https://github.com/RioBao/VXLView" target="_blank" rel="noopener">Source code</a>
+                    </div>
                     <div class="about-settings">
-                        <div class="about-settings-title">Large files</div>
+                        <div class="about-settings-title">RAW files over 2&nbsp;GB</div>
                         <label class="about-setting-row">
                             <input type="checkbox" id="brickCacheToggle">
-                            Keep a fast-navigation copy on this computer
+                            Keep a copy in this browser
                         </label>
-                        <div class="about-settings-hint">For RAW files over 2&nbsp;GB: side views load in a moment instead of re-reading the whole file, and reopening is instant. Stored in this browser on this computer; nothing is uploaded. Skipped automatically when disk space is short.</div>
+                        <div class="about-settings-hint">Makes the side views and reopening much faster.</div>
                         <div class="about-settings-hint" id="brickCacheUsage"></div>
                         <button type="button" id="brickCacheClearBtn" class="seg-action-btn">Clear stored copies</button>
                     </div>
-                    <p class="about-settings-hint">Not a medical device. Not for diagnostic use.</p>
-                    <p class="about-settings-hint"><a href="./THIRD-PARTY-NOTICES.txt" style="color: inherit" target="_blank" rel="noopener">Third-party notices</a> &middot; <a href="./samples/LICENSE.txt" style="color: inherit" target="_blank" rel="noopener">Sample scan credit</a></p>
-                    <div class="about-footer">WebGPU &middot; MIP Raymarching &middot; Streaming 3D Volumes</div>
+                    <div class="about-footer">
+                        <p>Not a medical device. Not for diagnostic use.</p>
+                        <p><a href="https://github.com/RioBao/VXLView/blob/main/LICENSE" target="_blank" rel="noopener">Apache-2.0 license</a> &middot; <a href="./THIRD-PARTY-NOTICES.txt" target="_blank" rel="noopener">Third-party notices</a> &middot; <a href="./samples/LICENSE.txt" target="_blank" rel="noopener">Sample scan credits</a></p>
+                    </div>
                 </div>
 
                 <div class="image-wrapper" id="imageWrapper">

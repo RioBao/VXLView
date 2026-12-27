@@ -519,10 +519,34 @@ button.active:hover:not(:disabled) {
     letter-spacing: 0.01em;
 }
 
-.about-subtitle {
-    margin-top: 2px;
+.about-title span {
+    margin-left: 4px;
     font-size: 0.76rem;
-    color: rgba(169, 179, 194, 0.9);
+    font-weight: 500;
+    color: var(--text-muted);
+}
+
+.about-popover a {
+    color: inherit;
+}
+
+.about-links {
+    margin-top: 10px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    font-size: 0.76rem;
+}
+
+.about-links a {
+    padding: 0.4rem 0.6rem;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.08);
+    text-decoration: none;
+}
+
+.about-links a:hover {
+    background: rgba(255, 255, 255, 0.16);
 }
 
 .about-body {
@@ -567,9 +591,10 @@ button.active:hover:not(:disabled) {
     margin-top: 10px;
     padding-top: 8px;
     border-top: 1px solid var(--sep);
+    display: grid;
+    gap: 4px;
     font-size: 0.68rem;
-    color: #7e8693;
-    letter-spacing: 0.03em;
+    color: var(--text-muted);
 }
 
 .dock-grip {
