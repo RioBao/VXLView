@@ -490,7 +490,7 @@ button.active:hover:not(:disabled) {
     left: 64px;
     top: 80px;
     width: min(360px, calc(100% - 24px));
-    z-index: 84;
+    z-index: 86;
     padding: 12px;
     border-radius: var(--radius);
     background: var(--panel);
