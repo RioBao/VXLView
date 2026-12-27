@@ -282,7 +282,7 @@ export class ViewerApp {
     } | null> = { xy: null, xz: null, yz: null };
     /** Phase 0: XY active fetch starts unlocked. XZ unlocks when XY is sharp. YZ unlocks on user interaction. */
     private axisActiveUnlocked: Record<ViewAxis, boolean> = { xy: true, xz: false, yz: false };
-    /** Prefetch suppressed until post-startup phase or user interaction (avoids XZ/YZ prefetch storm). */
+    /** Remote scans prefetch an axis only once the user scrolls it. */
     private axisPrefetchUnlocked: Record<ViewAxis, boolean> = { xy: false, xz: false, yz: false };
     private segmentationFeature: SegmentationFeature | null = null;
     private notesFeature: NotesFeature | null = null;
@@ -558,11 +558,8 @@ export class ViewerApp {
             projectTo3DView: (point) => this.mipRenderer?.project(point) ?? null,
             captureViewSnapshot: () => this.captureViewSnapshot(),
             applyViewSnapshot: (state, options) => {
-                // Note navigation is explicit user interaction — unlock all phases for all axes
-                for (const axis of AXES) {
-                    this.axisActiveUnlocked[axis] = true;
-                    this.axisPrefetchUnlocked[axis] = true;
-                }
+                // Fetch the note's slices, but not their neighbours: most people go on to the next note.
+                for (const axis of AXES) this.axisActiveUnlocked[axis] = true;
                 this.applyViewSnapshot(state, options);
             },
             getRoiEntries: () => this.roiEntries,

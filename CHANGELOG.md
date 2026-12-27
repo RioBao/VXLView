@@ -11,6 +11,7 @@
 - **Clipping plane** in the 3D menu: cuts the volume open at one of the slices, on the side facing you, and shows the grey values on the cut. Scrolling the slice moves the cut. Notes remember it.
 - Scans streamed from the web get a much sharper 3D view: after the slices are in, up to 40 MB more are fetched for it
 - Streamed scans no longer request the slices that fly past while scrolling fast or gliding to a note
+- Going from note to note in a streamed scan loads only the slices shown; their neighbours follow once you scroll
 - The sample scan opens with a short tour: five notes that glide from the skin to the inside of the bone
 - Notes are marked in the 3D view as well as in the slices, and remember how far the 3D view was moved sideways
 - Fixed the notes panel running off the bottom of the window
