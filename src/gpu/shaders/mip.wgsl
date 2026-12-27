@@ -126,7 +126,9 @@ fn fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
     let empty = vec4f(select(vec3f(0.0), BACKGROUND, mode == SURFACE), 1.0);
 
     // Orthographic ray in a space where the volume's largest side is 1.
-    let screen = (pixel.xy - u.canvas * 0.5) / (u.canvas.y * u.zoom) + vec2f(u.panX, u.panY);
+    // One pixel, and this pixel's place, where the shorter side of the view is 1 before zooming.
+    let pixelSize = 1.0 / (min(u.canvas.x, u.canvas.y) * u.zoom);
+    let screen = (pixel.xy - u.canvas * 0.5) * pixelSize + vec2f(u.panX, u.panY);
     let origin = screen.x * u.right + screen.y * u.up - 1.5 * u.forward;
     var size = u.dims * u.spacing;
     size /= max(size.x, max(size.y, size.z));
@@ -221,7 +223,6 @@ fn fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
             var value = sampleVolume(start);
             if (onClip) {
                 // One pixel to the side, followed along the ray back to the plane.
-                let pixelSize = 1.0 / (u.canvas.y * u.zoom);
                 let slant = dir / dot(dir, clipNormal);
                 let across = (u.right - slant * dot(u.right, clipNormal)) * pixelSize / size;
                 let down = (u.up - slant * dot(u.up, clipNormal)) * pixelSize / size;

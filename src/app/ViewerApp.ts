@@ -3076,9 +3076,9 @@ export class ViewerApp {
             // Dragonfly-style controls: left+right (or Shift) pans, E spins
             // around the view axis, D/Q keep only the horizontal/vertical part.
             if ((e.buttons & 2) || e.shiftKey) {
-                const height = Math.max(1, canvas.clientHeight);
-                mip.panX -= dx / (height * mip.distance);
-                mip.panY -= dy / (height * mip.distance);
+                const side = Math.max(1, Math.min(canvas.clientWidth, canvas.clientHeight));
+                mip.panX -= dx / (side * mip.distance);
+                mip.panY -= dy / (side * mip.distance);
             } else if (heldKeys.has('e')) {
                 const rect = canvas.getBoundingClientRect();
                 const cx = rect.left + rect.width / 2;
@@ -4159,11 +4159,9 @@ export class ViewerApp {
                 if (canvas) {
                     const { width, height } = entry.contentRect;
                     if (canvas === this.canvas3D) {
-                        // 3D canvas: use DPR up to 2x, max 2048px, square aspect
-                        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-                        const size = Math.min(width, height);
-                        const targetSize = Math.max(1, Math.min(Math.floor(size * dpr), 2048));
-                        this.mipRenderer?.resize(targetSize);
+                        // 3D canvas: use DPR up to 2x, at most 2048² pixels
+                        const scale = Math.min(window.devicePixelRatio || 1, 2, 2048 / Math.sqrt(Math.max(1, width * height)));
+                        this.mipRenderer?.resize(Math.max(1, Math.floor(width * scale)), Math.max(1, Math.floor(height * scale)));
                     } else {
                         const dpr = window.devicePixelRatio || 1;
                         canvas.width = Math.max(1, Math.floor(width * dpr));

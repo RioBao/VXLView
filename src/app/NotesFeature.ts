@@ -12,7 +12,7 @@ export interface NotesFeatureHost {
     getSliceRenderer(axis: ViewAxis): SliceRenderer | null;
     getSliceCanvas(axis: ViewAxis): HTMLCanvasElement | null;
     getSliceIndex(axis: ViewAxis): number;
-    /** Offset from the centre of the 3D view as a share of its side, for a point given as 0 to 1 per axis. */
+    /** Offset from the centre of the 3D view as a share of its shorter side, for a point given as 0 to 1 per axis. */
     projectTo3DView(point: [number, number, number]): [number, number] | null;
     captureViewSnapshot(): ViewSnapshot;
     applyViewSnapshot(state: ViewSnapshot, options?: { animate?: boolean; durationMs?: number; restoreLayout?: boolean }): void;

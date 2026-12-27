@@ -56,7 +56,8 @@ export abstract class MIPRenderer {
     // Frame scheduling
     /** Set when textures changed, so the next render() draws even if no setting did. */
     protected contentChanged = true;
-    private fullSize = 1;
+    private fullWidth = 1;
+    private fullHeight = 1;
     private uniforms = new Float32Array(UNIFORM_FLOATS);
     private drawnUniforms = new Float32Array(UNIFORM_FLOATS);
     private drawnScale = 0;
@@ -133,11 +134,11 @@ export abstract class MIPRenderer {
     /** Clear to the 3D viewport background tone */
     abstract clear(): void;
 
-    /** Set the side of the (square) canvas for the sharp frame, in pixels. */
-    resize(size: number): void {
-        if (size === this.fullSize) return;
-        this.fullSize = size;
-        this.canvas.width = this.canvas.height = size;
+    /** Set the canvas size for the sharp frame, in pixels. */
+    resize(width: number, height: number): void {
+        if (width === this.fullWidth && height === this.fullHeight) return;
+        this.fullWidth = this.canvas.width = width;
+        this.fullHeight = this.canvas.height = height;
         this.contentChanged = true;
     }
 
@@ -155,7 +156,7 @@ export abstract class MIPRenderer {
         }
         // The median, so that a single slow frame doesn't change the sharpness.
         const msPerPixel = [...this.msPerPixel].sort((a, b) => a - b)[this.msPerPixel.length >> 1];
-        const cost = (scale: number): number => OVERHEAD_MS + (scale * this.fullSize) ** 2 * msPerPixel;
+        const cost = (scale: number): number => OVERHEAD_MS + scale ** 2 * this.fullWidth * this.fullHeight * msPerPixel;
         // At rest, one step sharper is always safe if the last frame was fast enough. It
         // matters after a frame that only took long because the GPU was busy with a load.
         const next = SCALES[SCALES.indexOf(this.drawnScale) - 1];
@@ -168,9 +169,13 @@ export abstract class MIPRenderer {
         this.drawnUniforms.set(this.uniforms);
         this.drawnScale = scale;
         this.contentChanged = false;
-        const size = Math.max(1, Math.round(scale * this.fullSize));
-        if (this.canvas.width !== size) this.canvas.width = this.canvas.height = size;
-        this.uniforms[CANVAS_SIZE] = this.uniforms[CANVAS_SIZE + 1] = size;
+        const width = Math.max(1, Math.round(scale * this.fullWidth));
+        const height = Math.max(1, Math.round(scale * this.fullHeight));
+        if (this.canvas.width !== width) this.canvas.width = width;
+        if (this.canvas.height !== height) this.canvas.height = height;
+        this.uniforms[CANVAS_SIZE] = width;
+        this.uniforms[CANVAS_SIZE + 1] = height;
+        const pixels = width * height;
 
         clearTimeout(this.sharpenTimer);
         this.drawing = true;
@@ -180,8 +185,8 @@ export abstract class MIPRenderer {
         const finish = (): void => {
             this.drawing = false;
             // Tiny frames only measure the overhead.
-            if (size >= 100) {
-                this.msPerPixel.push(Math.max(1, performance.now() - start - OVERHEAD_MS) / size ** 2);
+            if (pixels >= 10_000) {
+                this.msPerPixel.push(Math.max(1, performance.now() - start - OVERHEAD_MS) / pixels);
                 this.msPerPixel = this.msPerPixel.slice(-7);
             }
             const again = this.renderAgain;
@@ -307,7 +312,7 @@ export abstract class MIPRenderer {
 
     /**
      * Where a point of the volume (0 to 1 along each axis) is on screen: offset from
-     * the centre of the view, right and down, as a share of its side.
+     * the centre of the view, right and down, as a share of its shorter side.
      */
     project(point: [number, number, number]): [number, number] {
         const size = [this.dimX * this.spacingX, this.dimY * this.spacingY, this.dimZ * this.spacingZ];

@@ -89,7 +89,8 @@ void main() {
     vec2 pixel = vec2(gl_FragCoord.x, canvas.y - gl_FragCoord.y);
 
     // Orthographic ray in a space where the volume's largest side is 1.
-    vec2 onScreen = (pixel - canvas * 0.5) / (canvas.y * zoom) + vec2(panX, panY);
+    float pixelSize = 1.0 / (min(canvas.x, canvas.y) * zoom);
+    vec2 onScreen = (pixel - canvas * 0.5) * pixelSize + vec2(panX, panY);
     vec3 origin = onScreen.x * right + onScreen.y * up - 1.5 * forward;
     vec3 size = dims * spacing;
     size /= max(size.x, max(size.y, size.z));
@@ -174,7 +175,6 @@ void main() {
         if (surface == 0.0) {
             float value = sampleVolume(start);
             if (onClip) {
-                float pixelSize = 1.0 / (canvas.y * zoom);
                 vec3 slant = dir / dot(dir, clipNormal);
                 vec3 across = (right - slant * dot(right, clipNormal)) * pixelSize / size;
                 vec3 down = (up - slant * dot(up, clipNormal)) * pixelSize / size;
