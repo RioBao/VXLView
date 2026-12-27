@@ -1,23 +1,31 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
-- New 3D view **Isosurface**, shaded. The iso value starts at the material edges found in the scan; one slider changes it.
-- One menu chooses the 3D view: Isosurface, Sum projection, MIP or MinIP. Quality, Mode, Gamma, Transfer Function and Lighting are gone. The Compositing mode, which could hang the GPU, is replaced by Isosurface; saved views that used it open as Isosurface.
-- The 3D view stays fluid on slow computers: it draws fewer pixels while moving and sharpens when it rests
-- Sum projection replaces Average: it adds up the grey values above background along each ray, so thickness counts, and sets its own exposure. Values below the material threshold are faded down to suppress noise, so it is not quantitative.
-- A second sample, for industrial CT: a full 18650 battery cell with 1.7 billion voxels, streamed, with its own tour
+### 3D view
+- **Isosurface**, a shaded surface. The iso value starts at the material edges found in the scan; one slider changes it.
+- **Clipping plane** at any of the three slices, on the side facing you. The cut face shows the slice at full resolution, scrolling the slice moves the cut, and notes remember it.
 - The 3D view fills its whole panel instead of a square in the middle
-- The cut face of the clipping plane shows the slice at full resolution, also when the 3D view is a preview
-- **Clipping plane** in the 3D menu: cuts the volume open at one of the slices, on the side facing you, and shows the grey values on the cut. Scrolling the slice moves the cut. Notes remember it.
+- It stays fluid on slow computers: it draws fewer pixels while moving and sharpens when it rests
+- One menu chooses the view: Isosurface, Sum projection, MIP or MinIP. Quality, Mode, Gamma, Transfer Function and Lighting are gone.
+- Sum projection replaces Average. It adds up the grey values above background along each ray, so thickness counts. Values below the material threshold are faded down to suppress noise, so it is not quantitative.
+- Isosurface replaces Compositing, which could hang the GPU. Saved views that used it open as Isosurface.
+- Low and Mid resolution keep thin wires, inclusions and small pores visible in MIP and MinIP. Features look up to one block thicker than they are.
+
+### Streaming
 - Scans streamed from the web get a much sharper 3D view: after the slices are in, up to 40 MB more are fetched for it
-- Streamed scans no longer request the slices that fly past while scrolling fast or gliding to a note
-- Going from note to note in a streamed scan loads only the slices shown; their neighbours follow once you scroll
-- The sample scan opens with a short tour: five notes that glide from the skin to the inside of the bone
+- Slices that fly past while scrolling fast or gliding to a note are no longer requested
+- Going from note to note loads only the slices shown; their neighbours follow once you scroll
+
+### Samples and notes
+- A second sample, for industrial CT: a battery cell with 1.7 billion voxels, streamed
+- Both samples open with a guided tour: notes that glide from one view to the next
 - Notes are marked in the 3D view as well as in the slices, and remember how far the 3D view was moved sideways
-- Fixed the notes panel running off the bottom of the window
-- Low and Mid 3D resolution keep thin wires, inclusions and small pores visible: maximum and minimum projections now use the brightest and darkest voxel of each block instead of the average. Features look up to one block thicker than they are.
-- Fixed "Graphics device lost" in browsers without WebGPU, at some 3D view angles
+- A clearer start screen
+
+### Fixes
+- "Graphics device lost" in browsers without WebGPU, at some 3D view angles
+- The notes panel ran off the bottom of the window
 - Outdated stored copies of large files are removed automatically
 
 ## 1.0.0
