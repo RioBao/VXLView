@@ -88,7 +88,6 @@ export interface SegmentationFeatureHost {
     getRoiEntries: () => ROIEntry[];
     getActiveRoi: () => ROIEntry | null;
     getSegRoiList: () => HTMLElement | null;
-    getSegmentationPinBtn: () => HTMLElement | null;
     getSliceRenderer: (axis: ViewAxis) => SliceRenderer | null;
     getSliceCanvas: (axis: ViewAxis) => HTMLCanvasElement | null;
     getSliceIndex: (axis: ViewAxis) => number;
@@ -364,10 +363,6 @@ export class SegmentationFeature {
         const autoThresholdDisabled = !volume;
         if (segThresholdRangeMin) segThresholdRangeMin.disabled = autoThresholdDisabled;
         if (segThresholdRangeMax) segThresholdRangeMax.disabled = autoThresholdDisabled;
-        const pinBtn = this.host.getSegmentationPinBtn();
-        if (pinBtn) {
-            pinBtn.classList.toggle('active', seg.isPinned);
-        }
         this.host.updateSegmentationToolRows(seg.activeTool);
         this.host.updateSegmentationToolButtons(seg.activeTool);
         this.host.refreshSegmentationActionButtons();

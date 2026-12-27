@@ -89,6 +89,11 @@ body {
     color: inherit;
 }
 
+#roiBtn {
+    width: auto;
+    padding: 0.15rem 0.6rem;
+}
+
 #startOpenBtn {
     height: 48px;
     margin-top: 0.75rem;
@@ -181,7 +186,8 @@ button:disabled {
     cursor: not-allowed;
 }
 
-button.active {
+button.active,
+button.active:hover:not(:disabled) {
     background: var(--accent-soft);
     color: #fff;
 }
@@ -381,7 +387,6 @@ button.active {
     top: 50%;
     left: calc(100% + var(--tool-mode-gap));
     display: flex;
-    flex-direction: column;
     gap: 6px;
     padding: 7px;
     background: var(--panel);
@@ -790,11 +795,6 @@ button.active {
     stroke-width: 2.2;
 }
 
-#histogramPinBtn.active {
-    background: rgba(111, 135, 169, 0.2);
-    color: #dde5f0;
-}
-
 .segmentation-overlay {
     position: absolute;
     right: 16px;
@@ -825,11 +825,6 @@ button.active {
 .segmentation-overlay.dragging {
     cursor: grabbing;
     box-shadow: 0 7px 17px rgba(0, 0, 0, 0.3);
-}
-
-#segmentationPinBtn.active {
-    background: rgba(111, 135, 169, 0.2);
-    color: #dde5f0;
 }
 
 .seg-overlay-body {
@@ -1397,11 +1392,6 @@ button.active {
     box-shadow: 0 7px 17px rgba(0, 0, 0, 0.3);
 }
 
-#notesPinBtn.active {
-    background: rgba(111, 135, 169, 0.2);
-    color: #dde5f0;
-}
-
 .notes-section-header {
     display: flex;
     align-items: center;
@@ -1638,6 +1628,7 @@ button.active {
 .histogram-values {
     margin-top: 7px;
     display: flex;
+    align-items: center;
     justify-content: space-between;
     font-size: 0.75rem;
     color: var(--text-muted);

@@ -35,7 +35,6 @@ export class NotesFeature {
     private editorOpen = false;
     private addPlacementArmed = false;
     private markersVisible = true;
-    private isPinned = false;
     private hasShownInitialNavigationCue = false;
     private navCueTimer: number | null = null;
     private initialReviewRevealTimer: number | null = null;
@@ -43,7 +42,7 @@ export class NotesFeature {
     // DOM refs
     private overlay: HTMLElement | null;
     private grip: HTMLElement | null;
-    private pinBtn: HTMLElement | null;
+    private closeBtn: HTMLButtonElement | null;
     private prevBtn: HTMLButtonElement | null;
     private nextBtn: HTMLButtonElement | null;
     private listView: HTMLElement | null;
@@ -72,7 +71,7 @@ export class NotesFeature {
     constructor(private readonly host: NotesFeatureHost) {
         this.overlay = document.getElementById('notesOverlay');
         this.grip = document.getElementById('notesGrip');
-        this.pinBtn = document.getElementById('notesPinBtn');
+        this.closeBtn = document.getElementById('notesCloseBtn') as HTMLButtonElement | null;
         this.prevBtn = document.getElementById('notesPrevBtn') as HTMLButtonElement | null;
         this.nextBtn = document.getElementById('notesNextBtn') as HTMLButtonElement | null;
         this.listView = document.getElementById('notesListView');
@@ -119,7 +118,6 @@ export class NotesFeature {
         });
         this.prevBtn?.addEventListener('click', () => this.navigateNotes(-1));
         this.nextBtn?.addEventListener('click', () => this.navigateNotes(1));
-        this.pinBtn?.addEventListener('click', () => this.togglePin());
         this.grip?.addEventListener('pointerdown', (e) => e.stopPropagation());
     }
 
@@ -192,24 +190,22 @@ export class NotesFeature {
         this.setAddPlacementArmed(false);
         this.overlay.classList.remove('open');
         this.overlay.setAttribute('aria-hidden', 'true');
-        this.isPinned = false;
-        this.pinBtn?.classList.remove('active');
     }
 
     forceClosePanel(): void {
         if (!this.overlay) return;
         this.overlay.classList.remove('open');
         this.overlay.setAttribute('aria-hidden', 'true');
-        this.isPinned = false;
         this.setAddPlacementArmed(false);
         this.editorOpen = false;
-        this.pinBtn?.classList.remove('active');
         this.showListView();
     }
 
-    private togglePin(): void {
-        this.isPinned = !this.isPinned;
-        this.pinBtn?.classList.toggle('active', this.isPinned);
+    /** Stop waiting for a click that places a note. Returns false if it wasn't. */
+    cancelPlacement(): boolean {
+        const armed = this.addPlacementArmed;
+        this.setAddPlacementArmed(false);
+        return armed;
     }
 
     private setAddPlacementArmed(armed: boolean): void {
@@ -297,11 +293,13 @@ export class NotesFeature {
     private showListView(): void {
         if (this.listView) this.listView.style.display = '';
         if (this.editorView) this.editorView.style.display = 'none';
+        if (this.closeBtn) this.closeBtn.disabled = false;
     }
 
     private showEditorView(): void {
         if (this.listView) this.listView.style.display = 'none';
         if (this.editorView) this.editorView.style.display = '';
+        if (this.closeBtn) this.closeBtn.disabled = true; // Save or Cancel first
     }
 
     renderNoteList(): void {
@@ -835,12 +833,10 @@ export class NotesFeature {
         this.editorOpen = false;
         this.addPlacementArmed = false;
         this.markersVisible = true;
-        this.isPinned = false;
         this.hasShownInitialNavigationCue = false;
         if (this.markersToggle) {
             this.markersToggle.checked = true;
         }
-        this.pinBtn?.classList.remove('active');
         this.showListView();
         this.renderNoteList();
         this.forceClosePanel();

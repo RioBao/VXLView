@@ -39,7 +39,6 @@ export interface SegmentationSettings {
     activeTool: SegmentationModeTool;
     showOnlyActive: boolean;
     aiPreviewMask: unknown | null;
-    isPinned: boolean;
     activeClassId: number;
     tool: SegmentationTool;
     brushRadius: number;

@@ -20,18 +20,6 @@
                                 <path d="M3 11h18"></path>
                             </svg>
                         </button>
-                        <button id="resetBtn" class="icon-btn" title="Reset View (R)" aria-label="Reset View">
-                            <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <path d="M3 12a9 9 0 1 0 3-6.7"></path>
-                                <path d="M3 4v5h5"></path>
-                            </svg>
-                        </button>
-                        <button id="rotateBtn" class="icon-btn" title="Rotate all views 90deg (T)" aria-label="Rotate all views 90 degrees">
-                            <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <path d="M4 12a8 8 0 1 0 8-8"></path>
-                                <path d="M4 4v6h6"></path>
-                            </svg>
-                        </button>
                         <button id="fullscreenBtn" class="icon-btn" title="Fullscreen (F)" aria-label="Toggle Fullscreen">
                             <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M8 3H3v5"></path>
@@ -64,14 +52,14 @@
                         <img src="./icon/dock-logo-128.png" alt="" class="dock-logo" draggable="false">
                     </button>
                     <div class="dock-grip" id="toolDockGrip" title="Drag tool dock">::</div>
-                    <div class="dock-flyout-group" id="zoomDockGroup">
-                        <button id="zoomDockBtn" class="dock-btn" title="Zoom" aria-label="Zoom controls" aria-haspopup="true" aria-expanded="false">
+                    <div class="dock-flyout-group" id="viewDockGroup">
+                        <button id="viewDockBtn" class="dock-btn" title="View: zoom, crosshairs, rotate, reset" aria-label="View controls" aria-haspopup="true" aria-expanded="false">
                             <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
                                 <circle cx="11" cy="11" r="6"></circle>
                                 <path d="M21 21l-4.3-4.3"></path>
                             </svg>
                         </button>
-                        <div class="dock-flyout" id="zoomDockFlyout" aria-hidden="true">
+                        <div class="dock-flyout" id="viewDockFlyout" aria-hidden="true">
                             <button id="zoomInBtn" class="dock-btn dock-flyout-btn" title="Zoom In (+)" aria-label="Zoom In">
                                 <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
                                     <circle cx="11" cy="11" r="6"></circle>
@@ -87,18 +75,27 @@
                                     <path d="M8 11h6"></path>
                                 </svg>
                             </button>
+                            <button id="crosshairBtn" class="dock-btn dock-flyout-btn" title="Toggle crosshairs (C)" aria-label="Toggle Crosshairs" disabled>
+                                <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                    <path d="M12 2v4"></path>
+                                    <path d="M12 18v4"></path>
+                                    <path d="M2 12h4"></path>
+                                    <path d="M18 12h4"></path>
+                                </svg>
+                            </button>
+                            <button id="rotateBtn" class="dock-btn dock-flyout-btn" title="Rotate all views 90° (T)" aria-label="Rotate all views 90 degrees">
+                                <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h9v9H5z"></path><path d="M11 5a8 8 0 0 1 8 8"></path><path d="M16 10.5l3 3 3-3"></path></svg>
+                            </button>
+                            <button id="resetBtn" class="dock-btn dock-flyout-btn" title="Reset view (R)" aria-label="Reset view">
+                                <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7"></path><path d="M6 9.5V20h12V9.5"></path></svg>
+                            </button>
                         </div>
                     </div>
-                    <button id="crosshairBtn" class="dock-btn" title="Toggle crosshairs (C)" aria-label="Toggle Crosshairs" disabled>
-                        <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <circle cx="12" cy="12" r="3"></circle>
-                            <path d="M12 2v4"></path>
-                            <path d="M12 18v4"></path>
-                            <path d="M2 12h4"></path>
-                            <path d="M18 12h4"></path>
-                        </svg>
+                    <button id="histogramToggleBtn" class="dock-btn" title="Contrast (H)" aria-label="Contrast">
+                        <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"></path></svg>
                     </button>
-                    <button id="rulerBtn" class="dock-btn" title="Ruler tool (M)" aria-label="Ruler tool" disabled>
+                    <button id="rulerBtn" class="dock-btn" title="Ruler (M)" aria-label="Ruler" disabled>
                         <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M3 9h18v6H3z"></path>
                             <path d="M7 9v3"></path>
@@ -107,22 +104,10 @@
                             <path d="M19 9v4"></path>
                         </svg>
                     </button>
-                    <button id="histogramToggleBtn" class="dock-btn" title="Toggle histogram (H)" aria-label="Toggle Histogram">
-                        <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M4 19v-9"></path>
-                            <path d="M10 19V5"></path>
-                            <path d="M16 19v-7"></path>
-                            <path d="M22 19V8"></path>
-                        </svg>
+                    <button id="segModeBtn" class="dock-btn" title="Segmentation (S)" aria-label="Segmentation" disabled>
+                        <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 5-9 5-9-5z"></path><path d="M3 14l9 5 9-5"></path></svg>
                     </button>
-                    <button id="segModeBtn" class="dock-btn" title="Toggle segmentation mode (S)" aria-label="Toggle segmentation mode" disabled>
-                        <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M4 20l4-1 10-10-3-3L5 16z"></path>
-                            <path d="M13 5l3 3"></path>
-                            <path d="M3 21h5"></path>
-                        </svg>
-                    </button>
-                    <button id="notesModeBtn" class="dock-btn" title="Notes mode (N)" aria-label="Toggle Notes mode" disabled>
+                    <button id="notesModeBtn" class="dock-btn" title="Notes (N)" aria-label="Notes" disabled>
                         <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                             <polyline points="14 2 14 8 20 8"></polyline>
@@ -130,30 +115,12 @@
                             <line x1="9" y1="17" x2="13" y2="17"></line>
                         </svg>
                     </button>
-                    <button id="roiBtn" class="dock-btn" title="Adjust contrast (W)" aria-label="Adjust contrast" disabled>
-                        <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M7 7h10v10H7z"></path>
-                            <path d="M3 9V5h4"></path>
-                            <path d="M21 9V5h-4"></path>
-                            <path d="M3 15v4h4"></path>
-                            <path d="M21 15v4h-4"></path>
-                        </svg>
-                    </button>
-
                     <div class="seg-tool-palette" id="segToolPalette" aria-hidden="true">
                         <button type="button" id="segToolBrushBtn" class="dock-btn seg-tool-btn active" title="Brush" aria-label="Brush">
-                            <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <path d="M3 21l3-1 9-9-2-2-9 9-1 3z"></path>
-                                <path d="M13 7l2 2"></path>
-                            </svg>
+                            <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13l9.5-9.5 1 1L11 14"></path><path d="M9.5 13a3 3 0 0 0-3.5 3c0 1.8-1 3-3 3.5 2 1 8 1.2 8-3.5a3 3 0 0 0-1.5-3z"></path></svg>
                         </button>
                         <button type="button" id="segToolThresholdBtn" class="dock-btn seg-tool-btn" title="Threshold" aria-label="Threshold">
-                            <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <path d="M4 18h16"></path>
-                                <path d="M7 18V10"></path>
-                                <path d="M12 18V6"></path>
-                                <path d="M17 18v-4"></path>
-                            </svg>
+                            <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h18"></path><path d="M4 19c3.5 0 3-11 6-11s2.5 11 6 11"></path><path d="M14 4v3M14 10v3M14 16v3"></path></svg>
                         </button>
                         <button type="button" id="segToolGrowBtn" class="dock-btn seg-tool-btn" title="Region Grow" aria-label="Region Grow">
                             <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -350,16 +317,11 @@
                     <div class="histogram-overlay" id="histogramOverlay" aria-hidden="true">
                         <div class="overlay-title-row">
                             <div class="overlay-title-left">
-                                <div class="overlay-grip" id="histogramGrip" title="Drag histogram panel">::</div>
-                                <h4>Histogram</h4>
+                                <div class="overlay-grip" id="histogramGrip" title="Drag contrast panel">::</div>
+                                <h4>Contrast</h4>
                             </div>
                             <div class="overlay-title-actions">
-                                <button id="histogramPinBtn" class="icon-btn close-btn" title="Pin histogram" aria-label="Pin Histogram">
-                                    <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                        <path d="M8 4h8l-1 5 3 3v1H6v-1l3-3z"></path>
-                                        <path d="M12 13v7"></path>
-                                    </svg>
-                                </button>
+                                <button id="histogramCloseBtn" class="icon-btn close-btn" title="Close (Esc)" aria-label="Close contrast panel"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg></button>
                             </div>
                         </div>
                         <div class="histogram-container">
@@ -371,6 +333,7 @@
                         </div>
                         <div class="histogram-values">
                             <span id="histogramMin">0</span>
+                            <button type="button" id="roiBtn" class="seg-tool-button" title="Drag a box on a slice: its darkest and brightest values become the range (W)" disabled>Set from region</button>
                             <span id="histogramMax">255</span>
                         </div>
                     </div>
@@ -382,12 +345,7 @@
                                 <h4>Segmentation</h4>
                             </div>
                             <div class="overlay-title-actions">
-                                <button id="segmentationPinBtn" class="icon-btn close-btn" title="Pin segmentation panel" aria-label="Pin segmentation panel">
-                                    <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                        <path d="M8 4h8l-1 5 3 3v1H6v-1l3-3z"></path>
-                                        <path d="M12 13v7"></path>
-                                    </svg>
-                                </button>
+                                <button id="segmentationCloseBtn" class="icon-btn close-btn" title="Close (Esc)" aria-label="Close segmentation panel"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg></button>
                             </div>
                         </div>
 
@@ -465,12 +423,7 @@
                                          </svg>
                                      </button>
                                  </div>
-                                 <button id="notesPinBtn" class="icon-btn close-btn" title="Pin notes panel" aria-label="Pin notes panel">
-                                     <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                         <path d="M8 4h8l-1 5 3 3v1H6v-1l3-3z"></path>
-                                         <path d="M12 13v7"></path>
-                                     </svg>
-                                </button>
+                                 <button id="notesCloseBtn" class="icon-btn close-btn" title="Close (Esc)" aria-label="Close notes panel"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg></button>
                             </div>
                         </div>
 

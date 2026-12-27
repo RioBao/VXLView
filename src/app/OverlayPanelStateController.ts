@@ -1,6 +1,5 @@
 export interface OverlayPanelState {
     histogramOpen: boolean;
-    histogramPinned: boolean;
     aboutOpen: boolean;
     footerInfoOpen: boolean;
     threeDPanelOpen: boolean;
@@ -12,7 +11,6 @@ export class OverlayPanelStateController {
     constructor(initial: Partial<OverlayPanelState> = {}) {
         this._state = {
             histogramOpen: false,
-            histogramPinned: false,
             aboutOpen: false,
             footerInfoOpen: false,
             threeDPanelOpen: false,
@@ -56,22 +54,11 @@ export class OverlayPanelStateController {
 
     setHistogramOpen(open: boolean): void {
         this._state.histogramOpen = !!open;
-        if (!this._state.histogramOpen) {
-            this._state.histogramPinned = false;
-        }
     }
 
     toggleHistogramOpen(forceOpen: boolean | null = null): boolean {
         const next = forceOpen === null ? !this._state.histogramOpen : !!forceOpen;
         this.setHistogramOpen(next);
         return next;
-    }
-
-    toggleHistogramPin(): boolean {
-        if (!this._state.histogramOpen) {
-            this._state.histogramOpen = true;
-        }
-        this._state.histogramPinned = !this._state.histogramPinned;
-        return this._state.histogramPinned;
     }
 }

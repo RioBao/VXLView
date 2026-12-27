@@ -135,9 +135,6 @@ export function applySegmentationStatePatch(options: ApplySegmentationStatePatch
         options.refreshActionButtons();
         options.refreshThresholdPreviewButtons();
     }
-    if (patch.isPinned !== undefined) {
-        options.updateSegmentationPanelVisibility();
-    }
     if (patch.tool !== undefined || patch.paintValue !== undefined || patch.activeTool !== undefined) {
         options.updateInteractionCursor();
     }

@@ -55,7 +55,6 @@ export class UIState {
                 activeTool: 'brush',
                 showOnlyActive: false,
                 aiPreviewMask: null,
-                isPinned: false,
                 activeClassId: 1,
                 tool: 'brush',
                 brushRadius: 8,

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Panels have a close button and stay open until you close them. Esc closes one thing at a time, the latest first, and also ends the ruler.
+- Fewer buttons: **View** holds zoom, crosshairs, rotate and reset; **Contrast** holds the histogram and the range from a region
+- Clearer icons for rotate, reset, segmentation, brush and threshold
+- Removed the pins; the one on the notes panel had no effect
+
 ## 1.1.0
 
 ### 3D view

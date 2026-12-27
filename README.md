@@ -99,16 +99,18 @@ Files that don't state a voxel size (most TIFFs and images) are measured in voxe
 | Spin in the view plane (3D) | Hold `E` while dragging around the centre |
 | Pan (3D) | Left + right drag, or Shift + left drag |
 | Zoom (3D) | Mouse wheel, or hold mouse wheel and drag (down = in, up = out), on 3D viewport |
-| Toggle crosshairs | `C` key or Crosshair button |
+| Toggle crosshairs | `C` key, or in the View menu |
 | Set crosshair | Click on 2D viewport (when crosshairs enabled) |
 | Ruler | `M` key or Ruler button, then drag on a 2D viewport |
 | Segmentation / Notes | `S` / `N` key |
-| Window/level | Drag histogram min/max handles |
-| Contrast from a region | `W` key or Adjust contrast button, then drag a box |
+| Window/level | `H` key or Contrast button, then drag the histogram min/max handles |
+| Contrast from a region | `W` key or **Set from region** in the Contrast panel, then drag a box |
 | Maximize viewport | Double-click any viewport |
 | Restore viewports | Double-click again or Escape |
+| Close a panel or tool | Its ✕, its button, or Escape (the latest one first) |
 | Open files | `O` key or Open button |
-| Reset view | `R` key or Reset button |
+| Rotate all views | `T` key, or in the View menu |
+| Reset view | `R` key, or in the View menu |
 | Fullscreen | `F` key or Fullscreen button |
 
 ### Technical Details

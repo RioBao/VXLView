@@ -380,7 +380,9 @@ export class ViewerApp {
     private levelsSource: VolumeData | null = null;
     private overlayPanelState = new OverlayPanelStateController();
     private threeDControlsTimer: number | null = null;
-    private zoomDockOpen = false;
+    private viewDockOpen = false;
+    /** What Esc closes, in the order it was opened. */
+    private readonly openTools = new Map<string, () => void>();
 
     // DOM references
     private dropZoneEl!: HTMLElement;
@@ -399,22 +401,20 @@ export class ViewerApp {
     private topOverlay: HTMLElement | null = null;
     private toolDock: HTMLElement | null = null;
     private toolDockGrip: HTMLElement | null = null;
-    private zoomDockGroup: HTMLElement | null = null;
-    private zoomDockBtn: HTMLButtonElement | null = null;
-    private zoomDockFlyout: HTMLElement | null = null;
+    private viewDockGroup: HTMLElement | null = null;
+    private viewDockBtn: HTMLButtonElement | null = null;
+    private viewDockFlyout: HTMLElement | null = null;
     private dockLogoBtn: HTMLElement | null = null;
     private aboutPopover: HTMLElement | null = null;
     private brickCacheSettings: BrickCacheSettings | null = null;
     private histogramOverlay: HTMLElement | null = null;
     private histogramGrip: HTMLElement | null = null;
     private histogramToggleBtn: HTMLElement | null = null;
-    private histogramPinBtn: HTMLElement | null = null;
     private footerInfoPanel: HTMLElement | null = null;
     private footerInfoGrid: HTMLElement | null = null;
     private voxelSizeForm: HTMLElement | null = null;
     private segmentationOverlay: HTMLElement | null = null;
     private segmentationGrip: HTMLElement | null = null;
-    private segmentationPinBtn: HTMLElement | null = null;
     private segmentationAddRoiBtn: HTMLElement | null = null;
     private segRoiList: HTMLElement | null = null;
     private segToolPalette: HTMLElement | null = null;
@@ -505,7 +505,6 @@ export class ViewerApp {
             getRoiEntries: () => this.roiEntries,
             getActiveRoi: () => this.getActiveRoi(),
             getSegRoiList: () => this.segRoiList,
-            getSegmentationPinBtn: () => this.segmentationPinBtn,
             getSliceRenderer: (axis) => this.sliceRenderers[axis],
             getSliceCanvas: (axis) => this.sliceCanvases[axis],
             getSliceIndex: (axis) => this.uiState.state.slices[axis],
@@ -664,9 +663,9 @@ export class ViewerApp {
         this.topOverlay = document.getElementById('topOverlay');
         this.toolDock = document.getElementById('toolDock');
         this.toolDockGrip = document.getElementById('toolDockGrip');
-        this.zoomDockGroup = document.getElementById('zoomDockGroup');
-        this.zoomDockBtn = document.getElementById('zoomDockBtn') as HTMLButtonElement | null;
-        this.zoomDockFlyout = document.getElementById('zoomDockFlyout');
+        this.viewDockGroup = document.getElementById('viewDockGroup');
+        this.viewDockBtn = document.getElementById('viewDockBtn') as HTMLButtonElement | null;
+        this.viewDockFlyout = document.getElementById('viewDockFlyout');
         this.dockLogoBtn = document.getElementById('dockLogoBtn');
         this.measurementCanvases.xy = document.getElementById('measureXY') as HTMLCanvasElement | null;
         this.measurementCanvases.xz = document.getElementById('measureXZ') as HTMLCanvasElement | null;
@@ -676,13 +675,11 @@ export class ViewerApp {
         this.histogramOverlay = document.getElementById('histogramOverlay');
         this.histogramGrip = document.getElementById('histogramGrip');
         this.histogramToggleBtn = document.getElementById('histogramToggleBtn');
-        this.histogramPinBtn = document.getElementById('histogramPinBtn');
         this.footerInfoPanel = document.getElementById('footerInfoPanel');
         this.footerInfoGrid = document.getElementById('footerInfoGrid');
         this.voxelSizeForm = document.getElementById('voxelSizeForm');
         this.segmentationOverlay = document.getElementById('segmentationOverlay');
         this.segmentationGrip = document.getElementById('segmentationGrip');
-        this.segmentationPinBtn = document.getElementById('segmentationPinBtn');
         this.segmentationAddRoiBtn = document.getElementById('segmentationAddRoiBtn');
         this.segRoiList = document.getElementById('segRoiList');
         this.segToolPalette = document.getElementById('segToolPalette');
@@ -1177,7 +1174,7 @@ export class ViewerApp {
         selection.style.width = `${Math.max(0, Math.min(100, widthPct))}%`;
 
         // The Otsu guide scans the slice: only worth it while the panel showing it is open.
-        const stats = this.shouldKeepSegmentationPanelOpen() ? this.getThresholdGuideForActiveSlice() : null;
+        const stats = this.isSegmentationMode() ? this.getThresholdGuideForActiveSlice() : null;
         if (!stats) {
             markerOtsu2.style.display = 'none';
             markerOtsu3A.style.display = 'none';
@@ -1258,9 +1255,11 @@ export class ViewerApp {
         }
 
         if (current === AppMode.Notes && mode !== AppMode.Notes) {
-            // Close notes panel when exiting notes mode (unless pinned)
             this.notesFeature?.closePanel();
         }
+
+        // One tool at a time gets the mouse.
+        if (mode !== AppMode.Viewing && this.rulerMode) this.toggleRulerMode();
 
         this.uiState.update({ appMode: mode });
 
@@ -1270,13 +1269,12 @@ export class ViewerApp {
                 this.setSegmentationState({ enabled: true });
             }
             this.getSegmentationFeature().ensureActiveRoiExists();
+            this.bringToFront(this.segmentationOverlay);
         }
 
         if (mode === AppMode.Notes) {
-            if (this.rulerMode) {
-                this.toggleRulerMode();
-            }
             this.getNotesFeature().openPanel();
+            this.bringToFront(this.notesOverlay);
         }
 
         this.syncModeButtons();
@@ -1300,10 +1298,11 @@ export class ViewerApp {
 
     private syncModeButtons(): void {
         const mode = this.uiState.state.appMode;
-        const roiBtn = document.getElementById('roiBtn');
-        if (roiBtn) {
-            roiBtn.classList.toggle('active', mode === AppMode.Measuring);
+        for (const tool of [AppMode.Measuring, AppMode.Segmentation, AppMode.Notes]) {
+            this.trackOpen(tool, mode === tool, () => this.setAppMode(AppMode.Viewing));
         }
+        document.getElementById('roiBtn')?.classList.toggle('active', mode === AppMode.Measuring);
+        this.updateContrastButton();
         if (this.segModeBtn) {
             this.segModeBtn.classList.toggle('active', mode === AppMode.Segmentation);
         }
@@ -1313,8 +1312,33 @@ export class ViewerApp {
         this.updateToolModePanel();
     }
 
+    /** Remember what is open, so that Esc can close the latest first. */
+    private trackOpen(id: string, open: boolean, close: () => void): void {
+        if (!open) this.openTools.delete(id);
+        else if (!this.openTools.has(id)) this.openTools.set(id, close);
+    }
+
+    /** Esc: one thing at a time, the latest first. */
+    private closeLatest(): void {
+        if (this.notesFeature?.cancelPlacement()) return;
+        const close = [...this.openTools.values()].pop();
+        if (close) close();
+        else if (this.maximizedView) this.toggleMaximize(this.maximizedView);
+    }
+
+    /** Small windows can't show all panels side by side. */
+    private bringToFront(front: HTMLElement | null): void {
+        for (const panel of [this.histogramOverlay, this.segmentationOverlay, this.notesOverlay]) {
+            if (panel) panel.style.zIndex = panel === front ? '85' : '';
+        }
+    }
+
+    private updateContrastButton(): void {
+        this.histogramToggleBtn?.classList.toggle('active', this.overlayState.histogramOpen || this.isMeasuringMode());
+    }
+
     private updateSegmentationPanelVisibility(): void {
-        const shouldShow = this.shouldKeepSegmentationPanelOpen();
+        const shouldShow = this.isSegmentationMode();
         if (this.segmentationOverlay) {
             this.segmentationOverlay.classList.toggle('open', shouldShow);
             this.segmentationOverlay.setAttribute('aria-hidden', shouldShow ? 'false' : 'true');
@@ -1323,11 +1347,6 @@ export class ViewerApp {
             }
         }
         this.getSegmentationFeature().refreshSegmentationOverlayUI();
-    }
-
-    private shouldKeepSegmentationPanelOpen(): boolean {
-        const seg = this.uiState.state.segmentation;
-        return this.isSegmentationMode() || seg.isPinned;
     }
 
     private updateInteractionCursor(): void {
@@ -1858,7 +1877,6 @@ export class ViewerApp {
             activeTool: 'brush',
             showOnlyActive: false,
             aiPreviewMask: null,
-            isPinned: previous.isPinned,
             activeClassId: 1,
             tool: 'brush',
             brushRadius: 8,
@@ -2406,6 +2424,7 @@ export class ViewerApp {
         if (btn) {
             btn.classList.toggle('active', this.crosshairsEnabled);
         }
+        this.updateViewButton();
 
         // Show/hide pixel info
         if (this.pixelInfoGroup) {
@@ -2769,9 +2788,6 @@ export class ViewerApp {
     // ================================================================
 
     private setRoiMode(on: boolean): void {
-        if (on && this.rulerMode) {
-            this.toggleRulerMode();
-        }
         this.setAppMode(on ? AppMode.Measuring : AppMode.Viewing);
 
         if (!on) {
@@ -2882,10 +2898,11 @@ export class ViewerApp {
 
     private toggleRulerMode(): void {
         const next = !this.rulerMode;
-        if (next && this.isMeasuringMode()) {
-            this.setRoiMode(false);
+        if (next && (this.isMeasuringMode() || this.isSegmentationMode())) {
+            this.setAppMode(AppMode.Viewing);
         }
         this.rulerMode = next;
+        this.trackOpen('ruler', next, () => this.toggleRulerMode());
         this.rulerBtn?.classList.toggle('active', this.rulerMode);
         if (!this.rulerMode) {
             this.clearRulerMeasurements();
@@ -3202,11 +3219,11 @@ export class ViewerApp {
         // Zoom buttons
         const zoomInBtn = document.getElementById('zoomInBtn');
         const zoomOutBtn = document.getElementById('zoomOutBtn');
-        if (this.zoomDockBtn) {
-            this.addManagedEventListener(this.zoomDockBtn, 'click', (e) => {
+        if (this.viewDockBtn) {
+            this.addManagedEventListener(this.viewDockBtn, 'click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                this.setZoomDockOpen(!this.zoomDockOpen);
+                this.setViewDockOpen(!this.viewDockOpen);
             });
         }
         this.addManagedEventListener(zoomInBtn, 'click', (e) => {
@@ -3341,12 +3358,17 @@ export class ViewerApp {
             });
         }
 
-        if (this.histogramPinBtn) {
-            this.addManagedEventListener(this.histogramPinBtn, 'click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                this.toggleHistogramPin();
-            });
+        const closeButtons: Array<[string, () => void]> = [
+            ['histogramCloseBtn', () => this.setHistogramOpen(false)],
+            ['segmentationCloseBtn', () => this.setAppMode(AppMode.Viewing)],
+            ['notesCloseBtn', () => this.setAppMode(AppMode.Viewing)],
+        ];
+        for (const [id, close] of closeButtons) {
+            this.addManagedEventListener(document.getElementById(id), 'click', close);
+        }
+        // Capture: the panels keep mouse events to themselves.
+        for (const panel of [this.histogramOverlay, this.segmentationOverlay, this.notesOverlay]) {
+            panel?.addEventListener('mousedown', () => this.bringToFront(panel), { capture: true, signal: this.globalAbort.signal });
         }
 
         if (this.histogramOverlay) {
@@ -3358,15 +3380,8 @@ export class ViewerApp {
         if (this.segToolPalette) {
             this.addManagedEventListener(this.segToolPalette, 'mousedown', (e) => e.stopPropagation());
         }
-        if (this.zoomDockFlyout) {
-            this.addManagedEventListener(this.zoomDockFlyout, 'mousedown', (e) => e.stopPropagation());
-        }
-        if (this.segmentationPinBtn) {
-            this.addManagedEventListener(this.segmentationPinBtn, 'click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                this.setSegmentationState({ isPinned: !this.uiState.state.segmentation.isPinned });
-            });
+        if (this.viewDockFlyout) {
+            this.addManagedEventListener(this.viewDockFlyout, 'mousedown', (e) => e.stopPropagation());
         }
         if (this.segmentationAddRoiBtn) {
             this.addManagedEventListener(this.segmentationAddRoiBtn, 'click', (e) => {
@@ -3405,15 +3420,6 @@ export class ViewerApp {
                 this.setAboutOpen(false);
             }
 
-            if (this.overlayState.histogramOpen &&
-                !this.overlayState.histogramPinned &&
-                this.histogramOverlay &&
-                !this.histogramOverlay.contains(target) &&
-                this.histogramToggleBtn &&
-                !this.histogramToggleBtn.contains(target)) {
-                this.setHistogramOpen(false);
-            }
-
             if (this.overlayState.threeDPanelOpen &&
                 this.viewport3DControls &&
                 !this.viewport3DControls.contains(target)) {
@@ -3428,10 +3434,10 @@ export class ViewerApp {
                 this.setFooterInfoOpen(false);
             }
 
-            if (this.zoomDockOpen &&
-                this.zoomDockGroup &&
-                !this.zoomDockGroup.contains(target)) {
-                this.setZoomDockOpen(false);
+            if (this.viewDockOpen &&
+                this.viewDockGroup &&
+                !this.viewDockGroup.contains(target)) {
+                this.setViewDockOpen(false);
             }
         });
 
@@ -3539,7 +3545,7 @@ export class ViewerApp {
         this.setHistogramOpen(false);
         this.set3DPanelOpen(false);
         this.setFooterInfoOpen(false);
-        this.setZoomDockOpen(false);
+        this.setViewDockOpen(false);
         this.updateSegmentationPanelVisibility();
         this.update3DStatusChip();
     }
@@ -3580,6 +3586,7 @@ export class ViewerApp {
 
     private set3DPanelOpen(open: boolean): void {
         this.overlayPanelState.setThreeDPanelOpen(open);
+        this.trackOpen('3d', open, () => this.set3DPanelOpen(false));
 
         if (this.viewport3DControls) {
             this.viewport3DControls.classList.toggle('expanded', this.overlayState.threeDPanelOpen);
@@ -3601,6 +3608,7 @@ export class ViewerApp {
 
     private setAboutOpen(open: boolean): void {
         this.overlayPanelState.setAboutOpen(open);
+        this.trackOpen('about', open, () => this.setAboutOpen(false));
 
         if (this.aboutPopover) {
             this.aboutPopover.classList.toggle('open', this.overlayState.aboutOpen);
@@ -3620,20 +3628,24 @@ export class ViewerApp {
         if (next) void this.brickCacheSettings?.refresh();
     }
 
-    private setZoomDockOpen(open: boolean): void {
-        this.zoomDockOpen = open;
-        if (this.zoomDockFlyout) {
-            this.zoomDockFlyout.classList.toggle('open', open);
-            this.zoomDockFlyout.setAttribute('aria-hidden', open ? 'false' : 'true');
+    private setViewDockOpen(open: boolean): void {
+        this.viewDockOpen = open;
+        this.trackOpen('view', open, () => this.setViewDockOpen(false));
+        if (this.viewDockFlyout) {
+            this.viewDockFlyout.classList.toggle('open', open);
+            this.viewDockFlyout.setAttribute('aria-hidden', open ? 'false' : 'true');
         }
-        if (this.zoomDockBtn) {
-            this.zoomDockBtn.classList.toggle('active', open);
-            this.zoomDockBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-        }
+        this.viewDockBtn?.setAttribute('aria-expanded', open ? 'true' : 'false');
+        this.updateViewButton();
+    }
+
+    private updateViewButton(): void {
+        this.viewDockBtn?.classList.toggle('active', this.viewDockOpen || this.crosshairsEnabled);
     }
 
     private setFooterInfoOpen(open: boolean): void {
         this.overlayPanelState.setFooterInfoOpen(open);
+        this.trackOpen('info', open, () => this.setFooterInfoOpen(false));
 
         if (this.footerInfoPanel) {
             this.footerInfoPanel.classList.toggle('open', this.overlayState.footerInfoOpen);
@@ -3726,18 +3738,17 @@ export class ViewerApp {
 
     private setHistogramOpen(open: boolean): void {
         this.overlayPanelState.setHistogramOpen(open);
+        this.trackOpen('contrast', open, () => this.setHistogramOpen(false));
+        if (!open && this.isMeasuringMode()) this.setRoiMode(false);
 
         if (this.histogramOverlay) {
             this.histogramOverlay.classList.toggle('open', this.overlayState.histogramOpen);
             this.histogramOverlay.setAttribute('aria-hidden', this.overlayState.histogramOpen ? 'false' : 'true');
         }
-        if (this.histogramToggleBtn) {
-            this.histogramToggleBtn.classList.toggle('active', this.overlayState.histogramOpen);
-        }
-
-        this.updateHistogramPinUI();
+        this.updateContrastButton();
 
         if (this.overlayState.histogramOpen) {
+            this.bringToFront(this.histogramOverlay);
             this.overlayDock?.clamp('histogram');
             this.histogram.refresh();
         }
@@ -3746,44 +3757,6 @@ export class ViewerApp {
     private toggleHistogramOverlay(forceOpen: boolean | null = null): void {
         const next = this.overlayPanelState.toggleHistogramOpen(forceOpen);
         this.setHistogramOpen(next);
-    }
-
-    private toggleHistogramPin(): void {
-        const wasOpen = this.overlayState.histogramOpen;
-        this.overlayPanelState.toggleHistogramPin();
-        if (!wasOpen && this.overlayState.histogramOpen) {
-            this.setHistogramOpen(true);
-        }
-        this.updateHistogramPinUI();
-    }
-
-    private updateHistogramPinUI(): void {
-        if (!this.histogramPinBtn) return;
-        this.histogramPinBtn.classList.toggle('active', this.overlayState.histogramPinned);
-        this.histogramPinBtn.setAttribute('title', this.overlayState.histogramPinned ? 'Unpin histogram' : 'Pin histogram');
-    }
-
-    private closeTransientOverlays(): boolean {
-        let closed = false;
-
-        if (this.overlayState.aboutOpen) {
-            this.setAboutOpen(false);
-            closed = true;
-        }
-        if (this.overlayState.histogramOpen && !this.overlayState.histogramPinned) {
-            this.setHistogramOpen(false);
-            closed = true;
-        }
-        if (this.overlayState.threeDPanelOpen) {
-            this.set3DPanelOpen(false);
-            closed = true;
-        }
-        if (this.overlayState.footerInfoOpen) {
-            this.setFooterInfoOpen(false);
-            closed = true;
-        }
-
-        return closed;
     }
 
     /** Cut the 3D view open at the current slice of an axis, or not at all. */
@@ -3985,28 +3958,8 @@ export class ViewerApp {
                     }
                     break;
                 case 'Escape':
-                    {
-                        let handled = false;
-                        if (this.closeTransientOverlays()) {
-                            handled = true;
-                        }
-                        if (this.isMeasuringMode()) {
-                            this.setRoiMode(false);
-                            handled = true;
-                        } else if (this.isSegmentationMode()) {
-                            this.setAppMode(AppMode.Viewing);
-                            handled = true;
-                        } else if (this.isNotesMode() && !this.notesFeature?.isEditorOpen()) {
-                            this.setAppMode(AppMode.Viewing);
-                            handled = true;
-                        } else if (this.maximizedView) {
-                            this.toggleMaximize(this.maximizedView);
-                            handled = true;
-                        }
-                        if (handled) {
-                            e.preventDefault();
-                        }
-                    }
+                    e.preventDefault();
+                    this.closeLatest();
                     break;
             }
         });
