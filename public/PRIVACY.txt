@@ -1,0 +1,34 @@
+Privacy notice for vxlview.com
+
+VXL View is a private, free project. It has no accounts, ads, cookies or
+analytics.
+
+Your files
+Files you open are processed in your browser. They are not uploaded.
+
+Stored in your browser
+- Where you moved the panels, and your settings.
+- For RAW files over 2 GB: a copy that makes the views faster. You can turn
+  this off, or clear it, in the About box (click the logo).
+This stays on your computer. Clearing the site data in your browser removes it.
+
+What the hosts see
+Loading a page sends your IP address and browser details to the server it comes
+from. That is needed to deliver the page and keep the service secure (legitimate
+interest, Art. 6(1)(f) GDPR).
+- The website is hosted on GitHub Pages (GitHub, Inc., USA), which logs IP
+  addresses for security:
+  https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement
+- The battery cell sample comes from Amazon CloudFront (Amazon Web Services),
+  only when you open it:
+  https://aws.amazon.com/privacy/
+- A link that opens a scan from another address (?vxl= or ?manifest=) loads it
+  from that server.
+
+Your rights
+Under the GDPR you can ask what is stored about you, have it corrected or
+deleted, object to its use, and complain to a data protection authority.
+
+Contact: https://github.com/RioBao
+
+Last changed: 27 December 2026

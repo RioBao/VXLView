@@ -135,6 +135,11 @@ body {
     white-space: nowrap;
 }
 
+.placeholder .start-privacy {
+    margin: 0.75rem 0 0;
+    font-size: 0.65rem;
+}
+
 @media (max-width: 600px) {
     /* Clear of the tool dock on the left. */
     .placeholder:not([hidden]) {

@@ -35,7 +35,7 @@ npm run dev     # Vite dev server with HMR
 npm run build   # TypeScript check + production build
 ```
 
-Open `sample.raw` and `sample.json` together to try it out. To host the build in a subfolder, set `VITE_APP_BASE=/subfolder/` when building.
+Open `sample.raw` and `sample.json` together to try it out. If you host the viewer yourself, replace `public/PRIVACY.txt` with your own notice. To host the build in a subfolder, set `VITE_APP_BASE=/subfolder/` when building.
 
 ## Supported Formats
 
@@ -127,8 +127,6 @@ Files that don't state a voxel size (most TIFFs and images) are measured in voxe
 **Export** writes a `.zip` with the volume, regions, notes and current view. Anyone can open it in the viewer.
 
 **Host it yourself:** put a `.vxl` on any static host with Range and CORS support and link to `?vxl=<url>`, or host an unpacked package and link to `?manifest=<url of package.json>`.
-
-**Share** uploads a package and returns a link. It needs a share server, which is a separate, commercially licensed product. The button is hidden unless the viewer is built with `VITE_SHARE_SERVER_URL`; everything else works without it.
 
 ## VXL Streaming Format
 

@@ -1,6 +1,6 @@
 # VXL View
 
-Industrial CT Viewer, WebGPU with a WebGL 2 fallback. Apache-2.0. The share server behind the optional Share button lives in a separate private repo.
+Industrial CT Viewer, WebGPU with a WebGL 2 fallback. Apache-2.0.
 
 ## Quick Start
 
