@@ -6,12 +6,12 @@
     <title>VXL View</title>
     <meta name="application-name" content="VXL View">
     <meta name="apple-mobile-web-app-title" content="VXL View">
-    <meta name="description" content="Open CT scans in your browser, with nothing to install. Slices, 3D, segmentation and notes. Your files stay on your computer.">
+    <meta name="description" content="Runs locally: your scans stay on your computer and are not uploaded. Slices, 3D, segmentation and notes, with nothing to install.">
     <!-- What chat apps show for a link; they need full addresses. -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://vxlview.com/">
-    <meta property="og:title" content="VXL View: CT volumes in your browser">
-    <meta property="og:description" content="Open CT scans in your browser, with nothing to install. Slices, 3D, segmentation and notes. Your files stay on your computer.">
+    <meta property="og:title" content="VXL View: CT scans in your browser, no upload">
+    <meta property="og:description" content="Runs locally: your scans stay on your computer and are not uploaded. Slices, 3D, segmentation and notes, with nothing to install.">
     <meta property="og:image" content="https://vxlview.com/samples/desert-iguana-preview.jpg">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -218,7 +218,7 @@
 
                 <div class="about-popover" id="aboutPopover" aria-hidden="true" role="dialog" aria-label="About VXL View">
                     <div class="about-title">VXL View <span>%VITE_APP_VERSION%</span></div>
-                    <p class="about-body">CT volume viewer for the browser. Your files stay on your computer.</p>
+                    <p class="about-body">CT volume viewer for the browser. Runs locally: your files are not uploaded.</p>
                     <div class="about-links">
                         <a href="https://github.com/RioBao/VXLView#interaction" target="_blank" rel="noopener">Mouse and keyboard</a>
                         <a href="https://github.com/RioBao/VXLView/blob/main/CHANGELOG.md" target="_blank" rel="noopener">What's new</a>
@@ -244,7 +244,8 @@
                 <div class="image-wrapper" id="imageWrapper">
                     <div class="placeholder" id="placeholder">
                         <p>Drop a scan here</p>
-                        <p class="hint">RAW + metadata, DICOM, NIfTI, TIFF, VXL, images or an exported package. Files stay on your computer.</p>
+                        <p class="hint">RAW + metadata, DICOM, NIfTI, TIFF, VXL, images or an exported package</p>
+                        <p class="local-note">Runs locally. Your files are not uploaded.</p>
                         <button type="button" id="startOpenBtn" class="seg-primary-btn">Open files</button>
                         <p class="samples-title">Or try a sample with a guided tour</p>
                         <div class="samples">

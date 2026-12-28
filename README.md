@@ -4,7 +4,7 @@
 
 ### [▶ Open the viewer at vxlview.com](https://vxlview.com)
 
-Then click a sample scan, or drop your own on the page: RAW, DICOM, NIfTI, TIFF or `.vxl`. Your files stay on your computer.
+Then click a sample scan, or drop your own on the page: RAW, DICOM, NIfTI, TIFF or `.vxl`. It runs locally: your files are not uploaded.
 
 ![One CT scan of a desert iguana at two iso values: the scaly head, and the skull inside it](docs/skin-and-skull.png)
 
