@@ -35,7 +35,7 @@ npm run dev     # Vite dev server with HMR
 npm run build   # TypeScript check + production build
 ```
 
-Open `sample.raw` and `sample.json` together to try it out. If you host the viewer yourself, replace `public/PRIVACY.txt` with your own notice. To host the build in a subfolder, set `VITE_APP_BASE=/subfolder/` when building.
+Open `sample.raw` and `sample.json` together to try it out. If you host the viewer yourself, replace `public/PRIVACY.txt` with your own notice and the vxlview.com address in the `og:` lines of `index.html`. To host the build in a subfolder, set `VITE_APP_BASE=/subfolder/` when building.
 
 ## Supported Formats
 

@@ -116,10 +116,18 @@ body {
 }
 
 .samples button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     width: 100%;
     height: auto;
     padding: 6px 8px;
+    text-align: left;
     color: var(--text-muted);
+}
+
+.samples img {
+    border-radius: 5px;
 }
 
 .samples b {

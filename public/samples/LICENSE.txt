@@ -11,6 +11,10 @@ desert-iguana-tour.json
 
 Notes about that scan, written for VXL View. Same license as the scan.
 
+desert-iguana-thumb.webp, desert-iguana-preview.jpg
+
+Pictures of that scan, made with VXL View. Same license as the scan.
+
 License: Creative Commons Attribution-NonCommercial 4.0 International
 https://creativecommons.org/licenses/by-nc/4.0/
 
@@ -38,3 +42,7 @@ https://creativecommons.org/licenses/by/4.0/
 battery-18650-tour.json
 
 Notes about that scan, written for VXL View. Same license as that scan.
+
+battery-18650-thumb.webp
+
+Picture of that scan, made with VXL View. Same license as that scan.
