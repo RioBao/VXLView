@@ -1,15 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- Panels have a close button and stay open until you close them. Esc closes one thing at a time, the latest first, and also ends the ruler.
-- Fewer buttons: **View** holds zoom, crosshairs, rotate and reset; **Contrast** holds the histogram and is ready to take the range from a box you drag on a slice, also while Segmentation, Notes or the ruler is on
-- The About box shows the version and links to the controls, the changes and a place to report problems
-- A short privacy notice, linked from the start screen and the About box
-- Small pictures on the sample buttons, and a preview when you share the link
-- Clearer icons for rotate, reset, segmentation, brush and threshold
-- Removed the pins; the one on the notes panel had no effect
-
 ## 1.1.0
 
 ### 3D view
@@ -27,11 +17,18 @@
 - Slices that fly past while scrolling fast or gliding to a note are no longer requested
 - Going from note to note loads only the slices shown; their neighbours follow once you scroll
 
+### Panels and buttons
+- Panels have a close button and stay open until you close them. Esc closes one thing at a time, the latest first, and also ends the ruler. The pins are gone.
+- Fewer buttons: **View** holds zoom, crosshairs, rotate and reset; **Contrast** holds the histogram
+- Drag a box on a slice to set the contrast as soon as **Contrast** is open, also while Segmentation, Notes or the ruler is on
+- Clearer icons for rotate, reset, segmentation, brush and threshold
+- The About box shows the version and links to the controls, the changes and a place to report problems
+
 ### Samples and notes
 - A second sample, for industrial CT: a battery cell with 1.7 billion voxels, streamed
 - Both samples open with a guided tour: notes that glide from one view to the next
 - Notes are marked in the 3D view as well as in the slices, and remember how far the 3D view was moved sideways
-- A clearer start screen
+- A clearer start screen, with pictures of the samples and a short privacy notice
 
 ### Fixes
 - "Graphics device lost" in browsers without WebGPU, at some 3D view angles
