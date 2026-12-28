@@ -208,10 +208,10 @@ export class HistogramController {
             this.dragging = which;
         };
 
-        handleMin.addEventListener('mousedown', startDrag('min'), { signal: this.signal });
-        handleMax.addEventListener('mousedown', startDrag('max'), { signal: this.signal });
+        handleMin.addEventListener('pointerdown', startDrag('min'), { signal: this.signal });
+        handleMax.addEventListener('pointerdown', startDrag('max'), { signal: this.signal });
 
-        window.addEventListener('mousemove', (e) => {
+        window.addEventListener('pointermove', (e) => {
             if (!this.dragging) return;
             const volume = this.host.getVolume();
             if (!volume || !this.canvas) return;
@@ -232,7 +232,7 @@ export class HistogramController {
             this.applyWindow(this.windowMin, this.windowMax);
         }, { signal: this.signal });
 
-        window.addEventListener('mouseup', () => {
+        window.addEventListener('pointerup', () => {
             this.dragging = null;
         }, { signal: this.signal });
     }

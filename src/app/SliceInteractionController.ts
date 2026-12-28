@@ -1,5 +1,6 @@
 import type { SliceRenderer } from '../gpu/SliceRenderer.js';
 import type { SegmentationSettings, ViewAxis } from '../types.js';
+import { bindTouchGestures } from './TouchGestures.js';
 
 const AXES: ViewAxis[] = ['xy', 'xz', 'yz'];
 
@@ -53,7 +54,7 @@ export interface SliceInteractionHost {
     syncThresholdRangeUI: (seg: SegmentationSettings) => void;
     drawRulerOnView: (axis: ViewAxis) => void;
     createRoiOverlay: (axis: ViewAxis) => void;
-    shouldUseBrushTool: (event: MouseEvent) => boolean;
+    shouldUseBrushTool: (modifiers: BrushModifiers) => boolean;
     paintBrushAtClient: (axis: ViewAxis, clientX: number, clientY: number, modifiers?: BrushModifiers) => void;
     shouldUseRegionGrowTool: (event: MouseEvent) => boolean;
     runRegionGrowToolAtClient: (axis: ViewAxis, clientX: number, clientY: number, modifiers?: BrushModifiers) => Promise<void>;
@@ -82,9 +83,57 @@ export function initSliceInteractionControls(host: SliceInteractionHost): void {
     // Hold the mouse wheel (middle button) and drag up/down to zoom.
     let wheelZoomLastY: number | null = null;
 
+    const panBy = (dx: number, dy: number): void => {
+        // Convert the CSS px delta to a slice px delta for each renderer
+        for (const panAxis of AXES) {
+            const renderer = host.sliceRenderers[panAxis];
+            if (!renderer) continue;
+            const canvas = host.sliceCanvases[panAxis];
+            if (!canvas) continue;
+            const scale = canvas.width / canvas.clientWidth;
+            const [sdx, sdy] = renderer.canvasDeltaToSlice(dx * scale, dy * scale);
+            renderer.panX += sdx;
+            renderer.panY += sdy;
+        }
+        host.uiState.update({ panX: dx, panY: dy }); // trigger statechange
+        host.scheduleSliceRender();
+    };
+
+    const stepSlice = (axis: ViewAxis, delta: number): void => {
+        host.markAxisInteracted(axis);
+        const current = host.uiState.state.slices[axis];
+        const next = Math.max(0, Math.min(host.maxSlice(axis), current + delta));
+        if (next !== current) {
+            host.uiState.setSlice(axis, next);
+            host.updateCrosshairSliceAxis(axis, next);
+            host.renderSlice(axis);
+            host.updateSliceIndicators();
+            host.updatePixelInfo();
+        }
+    };
+
     for (const axis of AXES) {
         const canvas = host.sliceCanvases[axis];
         if (!canvas) continue;
+
+        let scrolled = 0; // slices still to go, as a fraction
+        bindTouchGestures(canvas, {
+            dragIsMouse: () => host.roiMode || host.rulerMode || host.crosshairsEnabled || host.shouldUseBrushTool({}),
+            onScroll: (dy) => {
+                if (!host.volume) return;
+                host.activeAxis = axis;
+                // A stack takes about one and a half swipes over the view, a tall one more.
+                scrolled += dy * Math.min(3, host.maxSlice(axis) / (1.5 * canvas.clientHeight));
+                const steps = Math.trunc(scrolled);
+                scrolled -= steps;
+                if (steps !== 0) stepSlice(axis, steps);
+            },
+            onPinch: (factor, dx, dy) => {
+                if (!host.volume) return;
+                host.setZoom(host.uiState.state.zoom * factor);
+                panBy(dx, dy);
+            },
+        }, host.globalAbort.signal);
 
         // Disable browser context menu/aux-click behavior inside slice canvases.
         canvas.addEventListener('contextmenu', (e) => e.preventDefault(), { signal: host.globalAbort.signal });
@@ -176,17 +225,7 @@ export function initSliceInteractionControls(host: SliceInteractionHost): void {
                 host.setZoom(host.uiState.state.zoom * factor);
             } else {
                 // Slice scroll
-                host.markAxisInteracted(axis);
-                const delta = e.deltaY > 0 ? 1 : -1;
-                const current = host.uiState.state.slices[axis];
-                const next = Math.max(0, Math.min(host.maxSlice(axis), current + delta));
-                if (next !== current) {
-                    host.uiState.setSlice(axis, next);
-                    host.updateCrosshairSliceAxis(axis, next);
-                    host.renderSlice(axis);
-                    host.updateSliceIndicators();
-                    host.updatePixelInfo();
-                }
+                stepSlice(axis, e.deltaY > 0 ? 1 : -1);
             }
         }, { passive: false });
 
@@ -268,19 +307,7 @@ export function initSliceInteractionControls(host: SliceInteractionHost): void {
                     host.setCrosshairFromClick(host.slice2DDragAxis, cx, cy);
                 }
             } else {
-                // Pan: convert CSS px delta to slice px delta for each renderer
-                for (const panAxis of AXES) {
-                    const renderer = host.sliceRenderers[panAxis];
-                    if (!renderer) continue;
-                    const canvas = host.sliceCanvases[panAxis];
-                    if (!canvas) continue;
-                    const scale = canvas.width / canvas.clientWidth;
-                    const [sdx, sdy] = renderer.canvasDeltaToSlice(dx * scale, dy * scale);
-                    renderer.panX += sdx;
-                    renderer.panY += sdy;
-                }
-                host.uiState.update({ panX: dx, panY: dy }); // trigger statechange
-                host.scheduleSliceRender();
+                panBy(dx, dy);
             }
         }
     }, { signal: host.globalAbort.signal });

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Touch: swipe through the slices or use the tool that is on, turn the 3D view with one finger, zoom and move with two, double-tap to enlarge a view
+- A layout for phones: tools along the bottom, panels below the views instead of over them. Segmentation needs a larger screen.
+- Narrow windows keep the 2 by 2 views instead of four strips
+
 ## 1.1.0
 
 ### 3D view

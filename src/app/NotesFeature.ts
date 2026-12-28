@@ -349,11 +349,12 @@ export class NotesFeature {
         const activeRow = this.notesList.querySelector<HTMLElement>(`.note-row[data-note-id="${this.store.activeNoteId}"]`);
         if (!activeRow) return;
         requestAnimationFrame(() => {
-            activeRow.scrollIntoView({
-                block: 'nearest',
-                inline: 'nearest',
-                behavior: 'smooth',
-            });
+            // Only the list: on phones the note's text above it has to stay in view.
+            const list = this.notesList!;
+            const row = activeRow.getBoundingClientRect();
+            const view = list.getBoundingClientRect();
+            const top = Math.min(0, row.top - view.top) + Math.max(0, row.bottom - view.bottom);
+            list.scrollBy({ top, behavior: 'smooth' });
         });
     }
 

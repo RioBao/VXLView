@@ -113,6 +113,18 @@ Files that don't state a voxel size (most TIFFs and images) are measured in voxe
 | Reset view | `R` key, or in the View menu |
 | Fullscreen | `F` key or Fullscreen button |
 
+On a touch screen:
+
+| Action | Control |
+|--------|---------|
+| Navigate slices | Swipe up or down on a slice |
+| Use the ruler, contrast box, crosshairs or brush | Turn it on, then drag with one finger |
+| Rotate (3D) | Drag with one finger |
+| Zoom and pan | Pinch and drag with two fingers |
+| Maximize or restore a view | Double-tap |
+
+On phones, the segmentation tools are hidden; regions in an opened package are still shown.
+
 ### Technical Details
 - **Minimal runtime dependencies** — utif2 (TIFF), fflate (ZIP packaging)
 - **WebGPU rendering** — slices and 3D in WGSL shaders, with a simpler WebGL 2 fallback that is only downloaded when needed

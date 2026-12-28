@@ -21,6 +21,7 @@ import {
 } from './SegmentationSidebarController.js';
 import { BrushCursor } from './BrushCursor.js';
 import { initSliceInteractionControls, type SliceInteractionHost } from './SliceInteractionController.js';
+import { bindTouchGestures } from './TouchGestures.js';
 import { SegmentationFeature } from './SegmentationFeature.js';
 import { NotesFeature } from './NotesFeature.js';
 import { PackageFeature } from './PackageFeature.js';
@@ -3160,6 +3161,19 @@ export class ViewerApp {
             this.mipRenderer.render();
         }, { passive: false });
 
+        bindTouchGestures(canvas, {
+            dragIsMouse: () => true,
+            onPinch: (factor, dx, dy) => {
+                const mip = this.mipRenderer;
+                if (!mip || !this.volume) return;
+                const side = Math.max(1, Math.min(canvas.clientWidth, canvas.clientHeight));
+                mip.distance = Math.max(0.3, Math.min(5.0, mip.distance * factor));
+                mip.panX -= dx / (side * mip.distance);
+                mip.panY -= dy / (side * mip.distance);
+                mip.render();
+            },
+        }, this.globalAbort.signal);
+
         // Double-click: maximize 3D view
         canvas.addEventListener('dblclick', () => {
             this.toggleMaximize('3d');
@@ -3379,7 +3393,7 @@ export class ViewerApp {
         }
 
         // Set by hand instead: the mouse goes back to the tool in use.
-        this.addManagedEventListener(document.querySelector('.histogram-handles'), 'mousedown', () => this.setRoiMode(false));
+        this.addManagedEventListener(document.querySelector('.histogram-handles'), 'pointerdown', () => this.setRoiMode(false));
         if (this.histogramOverlay) {
             this.addManagedEventListener(this.histogramOverlay, 'mousedown', (e) => e.stopPropagation());
         }

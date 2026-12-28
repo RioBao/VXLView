@@ -28,6 +28,7 @@ body {
         var(--bg);
     color: var(--text);
     height: 100vh;
+    height: 100dvh; /* phones: without the part under the address bar */
     overflow: hidden;
 }
 
@@ -36,6 +37,7 @@ body {
     display: flex;
     flex-direction: column;
     height: 100vh;
+    height: 100dvh; /* phones: without the part under the address bar */
 }
 
 .main-content {
@@ -155,9 +157,8 @@ body {
 }
 
 @media (max-width: 600px) {
-    /* Clear of the tool dock on the left. */
     .placeholder:not([hidden]) {
-        left: 72px;
+        left: 12px;
         right: 12px;
         width: auto;
         padding: 1rem;
@@ -1652,6 +1653,7 @@ button.active:hover:not(:disabled) {
     height: 100%;
     cursor: ew-resize;
     pointer-events: auto;
+    touch-action: none;
     transition: background 0.15s;
 }
 
@@ -1784,6 +1786,7 @@ button.active:hover:not(:disabled) {
     height: 100%;
     object-fit: contain;
     cursor: grab;
+    touch-action: none; /* swipes and pinches are ours, see TouchGestures.ts */
     image-rendering: crisp-edges;
     image-rendering: pixelated;
 }
@@ -1856,6 +1859,11 @@ button.active:hover:not(:disabled) {
 .viewport-3d-controls.expanded,
 .viewport-3d:hover .viewport-3d-controls {
     opacity: 1;
+}
+
+/* Nothing to set before a scan is open. */
+.image-wrapper:has(> .placeholder:not([hidden])) .viewport-3d-controls {
+    display: none;
 }
 
 .viewport-3d-chip {
@@ -2240,6 +2248,7 @@ button.active:hover:not(:disabled) {
     inset: 0;
     width: 100vw;
     height: 100vh;
+    height: 100dvh; /* phones: without the part under the address bar */
     z-index: 9999;
     background: #000;
 }
@@ -2340,11 +2349,6 @@ button.active:hover:not(:disabled) {
 }
 
 @media (max-width: 1200px) {
-    .ct-view:not(.maximized) {
-        grid-template-columns: 1fr;
-        grid-template-rows: 1fr 1fr 1fr 1fr;
-    }
-
     .tool-dock {
         top: 72px;
         left: 12px;
@@ -2972,4 +2976,168 @@ button.active:hover:not(:disabled) {
 
 .share-dialog-btn-copy:hover {
     opacity: 0.8;
+}
+
+/* ================================================================
+   Touch screens: nothing to hover over, and fingers are wide
+   ================================================================ */
+
+@media (hover: none) {
+    .top-overlay,
+    .viewport-3d-controls {
+        opacity: 1;
+    }
+
+    .handle::before {
+        content: '';
+        position: absolute;
+        inset: 0 -14px;
+    }
+}
+
+/* Phones either way up: the note's text first, the list below it. */
+@media (max-width: 760px), (max-height: 500px) {
+    .notes-list-view .seg-section:has(.seg-active-summary) {
+        order: -1;
+    }
+
+    .notes-overlay .notes-list,
+    .note-active-body {
+        max-height: none;
+    }
+
+    .placeholder:not([hidden]) {
+        max-height: calc(100% - 8px);
+        overflow-y: auto;
+    }
+}
+
+@media (max-height: 500px) {
+    .notes-overlay .seg-overlay-body,
+    .segmentation-overlay .seg-overlay-body {
+        max-height: calc(100dvh - 172px);
+    }
+
+    .tool-dock {
+        gap: 2px;
+        padding: 4px 7px;
+    }
+}
+
+/* ================================================================
+   Phones: tools along the bottom, panels in between, views above.
+   !important: panels that can be dragged are placed by inline styles.
+   ================================================================ */
+
+@media (max-width: 760px) {
+    .viewer-container {
+        --phone-tools: 58px;
+        --phone-panel: 0px;
+    }
+
+    .viewer-container:has(.histogram-overlay.open) {
+        --phone-panel: 190px;
+    }
+
+    .viewer-container:has(.notes-overlay.open) {
+        --phone-panel: 40dvh;
+    }
+
+    .ct-view {
+        align-self: flex-start;
+        height: calc(100% - var(--phone-tools) - var(--phone-panel));
+    }
+
+    .overlay-grip,
+    .dock-grip,
+    .slice-grip,
+    #segModeBtn,
+    #zoomLevel {
+        display: none;
+    }
+
+    .tool-dock {
+        inset: auto 6px 6px !important;
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+        padding: 6px 10px;
+    }
+
+    .dock-logo-wrap {
+        flex: none;
+        width: 40px;
+        margin: 0;
+    }
+
+    .dock-flyout-group {
+        position: static;
+    }
+
+    .tool-dock .dock-flyout,
+    .tool-dock .dock-flyout.open {
+        inset: auto auto calc(100% + 6px) 0;
+        transform: none;
+    }
+
+    .histogram-overlay,
+    .segmentation-overlay,
+    .notes-overlay {
+        inset: auto 6px calc(var(--phone-tools) + 6px) !important;
+        width: auto;
+    }
+
+    .notes-overlay .seg-overlay-body {
+        height: calc(var(--phone-panel) - 66px);
+        max-height: none;
+    }
+
+    .about-popover {
+        inset: auto 6px calc(var(--phone-tools) + 12px) !important;
+        width: auto;
+    }
+
+    .slice-overlay {
+        inset: auto auto calc(var(--phone-tools) + var(--phone-panel) + 14px) 14px !important;
+        padding: 4px;
+        flex-wrap: nowrap;
+    }
+
+    /* The 3D settings are wider than their view. */
+    .viewport-3d:has(.viewport-3d-controls.expanded) {
+        overflow: visible;
+        z-index: 85;
+    }
+
+    .viewport-3d-controls {
+        top: 8px;
+        right: 8px;
+        bottom: auto;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+    }
+
+    .maximized .viewport-3d-controls {
+        top: 48px; /* below the file buttons */
+    }
+
+    .viewport-3d-chip {
+        max-width: 130px;
+    }
+
+    #resolutionChipText {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .info-bar {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        white-space: nowrap;
+        overflow: hidden;
+    }
+
 }
